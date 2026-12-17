@@ -1,0 +1,9 @@
+node_modules/
+dist/
+*.zip
+.env
+.env.*
+.DS_Store
+Thumbs.db
+NIN KTL-20261216T064919Z-1-001/
+Laporan Hasil Uji — BBKK Tanjung Priok (Copy).html

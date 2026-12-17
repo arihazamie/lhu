@@ -1,0 +1,684 @@
+import { jsPDF } from 'jspdf';
+import autoTable from 'jspdf-autotable';
+import type { RowInput } from 'jspdf-autotable';
+import kopUrl from '../../assets/kop-bbkk.png';
+import { OFFICIAL_FOOTER, TEMPLATE_TEXT } from '../../constants/templates';
+import type {
+  AirMinumFormData,
+  AnyLhuPayload,
+  KimiaAirFormData,
+  MakananFormData,
+  SignatureFields,
+  UsapAlatFormData,
+} from '../../types/lhu';
+import {
+  formatIndonesianLongDate,
+  formatLetterNumber,
+  formatQuotedSampleCell,
+  formatResultWithUnit,
+  formatShortDateWithTime,
+  getSignatureLines,
+  normalizeDecimalComma,
+} from '../../utils/formatters';
+
+type PdfWithAutoTable = jsPDF & {
+  lastAutoTable?: { finalY: number };
+};
+
+const A4_W = 210;
+const A4_H = 297;
+const KOP_SCALE = 0.9;
+const KOP_W = A4_W * KOP_SCALE; // 189mm
+const KOP_H = A4_H * KOP_SCALE; // 267.3mm
+const KOP_X = (A4_W - KOP_W) / 2; // 10.5mm centered
+// Reserve ~44mm (~10 enters) below footer box for automatic Srikandi TTE stamp
+const FOOTER_DISCLAIMER_Y = 233;
+const FOOTER_SAFE_TOP_Y = 228;
+const TABLE_BOTTOM_MARGIN = 69;
+
+let cachedKopDataUrl: string | null = null;
+
+async function getKopDataUrl(): Promise<string> {
+  if (cachedKopDataUrl) return cachedKopDataUrl;
+  const response = await fetch(kopUrl);
+  const blob = await response.blob();
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error('Gagal memuat aset kop surat'));
+    reader.readAsDataURL(blob);
+  });
+  cachedKopDataUrl = dataUrl;
+  return dataUrl;
+}
+
+function drawKopBackground(doc: jsPDF, kopDataUrl: string): void {
+  doc.addImage(kopDataUrl, 'PNG', KOP_X, 0, KOP_W, KOP_H, 'bbkk_kop', 'FAST');
+}
+
+function drawOfficialFooter(doc: jsPDF, marginLeft: number, marginRight: number): void {
+  const contentW = A4_W - marginLeft - marginRight;
+  const disclaimerY = FOOTER_DISCLAIMER_Y;
+
+  doc.setFont('times', 'normal');
+  doc.setFontSize(7.5);
+  doc.setTextColor(0, 0, 0);
+  doc.text(OFFICIAL_FOOTER.disclaimerId, marginLeft, disclaimerY);
+
+  doc.setFont('times', 'italic');
+  doc.text(OFFICIAL_FOOTER.disclaimerEn, marginLeft, disclaimerY + 3.4);
+
+  const boxY = disclaimerY + 5.5;
+  const boxH = 14.5;
+  doc.setDrawColor(85, 85, 85);
+  doc.setLineWidth(0.25);
+  doc.rect(marginLeft, boxY, contentW, boxH, 'S');
+
+  doc.setFont('times', 'normal');
+  doc.setFontSize(7);
+  doc.setTextColor(45, 45, 45);
+  const noticeLines = doc.splitTextToSize(`"${OFFICIAL_FOOTER.antiGratifikasi}"`, contentW - 5);
+  doc.text(noticeLines, A4_W / 2, boxY + 4, { align: 'center', lineHeightFactor: 1.25 });
+  doc.setTextColor(0, 0, 0);
+}
+
+function drawTitleAndNumber(
+  doc: jsPDF,
+  y: number,
+  letterNumberText: string,
+  withAsterisk: boolean,
+): number {
+  const titleText = withAsterisk
+    ? 'LAPORAN HASIL UJI (TEST REPORT)*'
+    : 'LAPORAN HASIL UJI (TEST REPORT)';
+
+  doc.setFont('times', 'bold');
+  doc.setFontSize(13.5);
+  doc.text(titleText, A4_W / 2, y, { align: 'center' });
+
+  const titleW = doc.getTextWidth(titleText);
+  doc.setDrawColor(0, 0, 0);
+  doc.setLineWidth(0.35);
+  doc.line((A4_W - titleW) / 2, y + 0.9, (A4_W + titleW) / 2, y + 0.9);
+
+  doc.setFont('times', 'normal');
+  doc.setFontSize(11);
+  doc.text(letterNumberText, A4_W / 2, y + 5.5, { align: 'center' });
+  return y + 11.5;
+}
+
+function drawMetadataRows(
+  doc: jsPDF,
+  startY: number,
+  marginLeft: number,
+  labelWidth: number,
+  rows: ReadonlyArray<{ label: string; value: string }>,
+  fontSizePt = 10,
+): number {
+  const valueX = marginLeft + labelWidth + 4;
+  const maxValW = A4_W - valueX - 20;
+  let y = startY;
+
+  doc.setFont('times', 'normal');
+  doc.setFontSize(fontSizePt);
+
+  for (const row of rows) {
+    doc.text(row.label, marginLeft, y);
+    doc.text(':', marginLeft + labelWidth, y);
+    const wrapped = doc.splitTextToSize(row.value || '', maxValW);
+    doc.text(wrapped, valueX, y);
+    const lineCount = Math.max(1, wrapped.length);
+    y += lineCount * (fontSizePt * 0.45) + 1.2;
+  }
+
+  return y + 2;
+}
+
+function drawSignatureBlock(
+  doc: jsPDF,
+  startY: number,
+  sig: SignatureFields,
+  marginLeft: number,
+  marginRight: number,
+  topMarginNewPage: number,
+  kopDataUrl: string,
+  fontSizePt = 10,
+): void {
+  const { dateLine, roleLine, signatureSpace, nameLine } = getSignatureLines(sig);
+  const sigNeededH = signatureSpace ? 43 : 34;
+
+  let y = startY;
+  if (y + sigNeededH > FOOTER_SAFE_TOP_Y) {
+    doc.addPage();
+    drawKopBackground(doc, kopDataUrl);
+    y = topMarginNewPage;
+  }
+
+  const contentW = A4_W - marginLeft - marginRight;
+  const sigX = marginLeft + contentW * 0.56;
+
+  doc.setFont('times', 'normal');
+  doc.setFontSize(fontSizePt);
+  doc.text(dateLine.trimStart() ? dateLine : '', sigX, y);
+  doc.text(roleLine, sigX, y + 5);
+
+  if (signatureSpace) {
+    // Align "${ttd_pengirim}" under the second "a" in "${jabatan_pengirim},"
+    const ttdOffset = doc.getTextWidth('${jab');
+    doc.text(signatureSpace, sigX + ttdOffset, y + 21.5);
+    doc.text(nameLine, sigX, y + 38);
+  } else {
+    doc.text(nameLine, sigX, y + 26);
+  }
+}
+
+function ensureSpaceOrAddPage(
+  doc: jsPDF,
+  y: number,
+  neededH: number,
+  topMargin: number,
+  kopDataUrl: string,
+): number {
+  if (y + neededH > FOOTER_SAFE_TOP_Y) {
+    doc.addPage();
+    drawKopBackground(doc, kopDataUrl);
+    return topMargin;
+  }
+  return y;
+}
+
+function sanitizePdfText(text: string): string {
+  // Standard PDF Times font uses WinAnsi; replace Greek beta with ASCII "beta" for crisp vector text
+  return text.replace(/β/g, 'beta');
+}
+
+function renderAirMinum(doc: PdfWithAutoTable, data: AirMinumFormData, kopDataUrl: string): void {
+  const marginL = 25;
+  const marginR = 20;
+  const topY = 46;
+
+  let y = drawTitleAndNumber(doc, topY, formatLetterNumber(data.letterNumber, 'upper'), true);
+  y = drawMetadataRows(
+    doc,
+    y,
+    marginL,
+    70,
+    [
+      { label: 'Jenis Sampel (Sample types)', value: data.jenisSampel },
+      { label: 'Berasal dari (Derived from)', value: data.berasalDari },
+      { label: 'Diambil/dikirim oleh (Taken/sent by)', value: data.petugas },
+      {
+        label: 'Diterima tanggal (Received on)',
+        value: formatIndonesianLongDate(data.diterimaTanggalIso),
+      },
+      { label: 'Hasil uji sebagai berikut (Results as follow)', value: '' },
+    ],
+    10,
+  );
+
+  const takenLine = formatShortDateWithTime(data.diambilTanggalIso, data.diambilJam);
+  const examinedLine = formatShortDateWithTime(data.diperiksaTanggalIso, data.diperiksaJam);
+  const dateCell = [takenLine, examinedLine].filter(Boolean).join('\n');
+
+  autoTable(doc, {
+    startY: y,
+    margin: { top: topY, left: marginL, right: marginR, bottom: TABLE_BOTTOM_MARGIN },
+    theme: 'grid',
+    showHead: 'everyPage',
+    styles: {
+      font: 'times',
+      fontSize: 9.5,
+      textColor: [0, 0, 0],
+      lineColor: [0, 0, 0],
+      lineWidth: 0.2,
+      halign: 'center',
+      valign: 'middle',
+      cellPadding: 2.5,
+    },
+    headStyles: {
+      fillColor: [242, 244, 247],
+      textColor: [0, 0, 0],
+      fontStyle: 'bold',
+      fontSize: 9,
+    },
+    columnStyles: {
+      0: { cellWidth: 34 },
+      1: { cellWidth: 34 },
+      2: { cellWidth: 27 },
+      3: { cellWidth: 27 },
+      4: { cellWidth: 43 },
+    },
+    head: [
+      [
+        { content: 'Titik Pengambilan Sampel\n(Sampling point)', rowSpan: 2 },
+        {
+          content: 'Diambil Tgl/Jam\n(Taken date/time)\nDiperiksa Tgl/Jam\n(Examined date/time)',
+          rowSpan: 2,
+        },
+        { content: 'Hasil Uji CFU/ml Sampel\nTest Results CFU/ml Sample', colSpan: 2 },
+        {
+          content: `Baku Mutu (Requirements) :\n${TEMPLATE_TEXT.airMinum.bakuMutuHeader}`,
+          rowSpan: 2,
+          styles: { fontSize: 8, fontStyle: 'normal' },
+        },
+      ],
+      [
+        { content: 'Total Coliform' },
+        { content: 'Escherichia coli', styles: { fontStyle: 'bolditalic' } },
+      ],
+    ],
+    body: [
+      [
+        data.titikPengambilan,
+        dateCell,
+        formatResultWithUnit(data.totalColiform, 'CFU/ml'),
+        formatResultWithUnit(data.escherichiaColi, 'CFU/ml'),
+        data.bakuMutu,
+      ],
+    ],
+    willDrawPage: (hookData) => {
+      if (hookData.pageNumber > 1) {
+        drawKopBackground(doc, kopDataUrl);
+      }
+    },
+  });
+
+  y = (doc.lastAutoTable?.finalY ?? y + 40) + 7;
+  const contentW = A4_W - marginL - marginR;
+  const methodFull =
+    'Keterangan (information): Metode pengujian (methods of testing) SNI ISO 9308-1:2010 tentang deteksi dan penghitungan Coliform dan Escherichia coli.';
+
+  y = ensureSpaceOrAddPage(doc, y, 24, topY, kopDataUrl);
+  doc.setFont('times', 'normal');
+  doc.setFontSize(10);
+  const methodLines = doc.splitTextToSize(methodFull, contentW);
+  doc.text(methodLines, marginL, y);
+  y += methodLines.length * 4.6 + 3;
+
+  doc.text(TEMPLATE_TEXT.airMinum.noteId, marginL, y);
+  doc.setFont('times', 'italic');
+  doc.text(TEMPLATE_TEXT.airMinum.noteEn, marginL, y + 4.5);
+
+  drawSignatureBlock(doc, y + 14, data.signature, marginL, marginR, topY, kopDataUrl, 10);
+}
+
+function renderKimiaAir(doc: PdfWithAutoTable, data: KimiaAirFormData, kopDataUrl: string): void {
+  const marginL = 20;
+  const marginR = 18;
+  const topY = 44;
+  const contentW = A4_W - marginL - marginR;
+
+  let y = drawTitleAndNumber(doc, topY, formatLetterNumber(data.letterNumber, 'title'), false);
+  y = drawMetadataRows(
+    doc,
+    y - 1.5,
+    marginL,
+    44,
+    [
+      { label: 'Jenis air', value: data.jenisAir },
+      { label: 'Berasal dari', value: data.berasalDari },
+      { label: 'Petugas', value: data.petugas },
+      {
+        label: 'Diambil/diterima tgl.',
+        value: formatIndonesianLongDate(data.diambilDiterimaTanggalIso),
+      },
+      { label: 'Lokasi pengambilan', value: data.lokasiPengambilan },
+    ],
+    9.5,
+  );
+
+  doc.setFont('times', 'bold');
+  doc.setFontSize(9.5);
+  doc.text(TEMPLATE_TEXT.kimiaAir.subtitleLine1, A4_W / 2, y + 1, { align: 'center' });
+  doc.setFontSize(8.8);
+  doc.text(TEMPLATE_TEXT.kimiaAir.subtitleLine2, A4_W / 2, y + 5, { align: 'center' });
+  doc.text(TEMPLATE_TEXT.kimiaAir.subtitleLine3, A4_W / 2, y + 8.8, { align: 'center' });
+  y += 11.5;
+
+  const bodyRows: RowInput[] = [];
+  for (const group of data.groups) {
+    if (group.parameters.length === 0) continue;
+    bodyRows.push([
+      { content: '', styles: { fillColor: [250, 250, 250] } },
+      {
+        content: group.title,
+        styles: { fillColor: [250, 250, 250], fontStyle: 'bold', halign: 'left' },
+      },
+      { content: '', styles: { fillColor: [250, 250, 250] } },
+      { content: '', styles: { fillColor: [250, 250, 250] } },
+      { content: '', styles: { fillColor: [250, 250, 250] } },
+      { content: '', styles: { fillColor: [250, 250, 250] } },
+      { content: '', styles: { fillColor: [250, 250, 250] } },
+    ]);
+
+    group.parameters.forEach((param, idx) => {
+      bodyRows.push([
+        `${idx + 1}.`,
+        { content: param.name, styles: { halign: 'left' } },
+        param.unit,
+        param.maxLimit,
+        { content: param.method, styles: { fontSize: 7.5 } },
+        normalizeDecimalComma(param.result),
+        { content: param.note, styles: { halign: 'left', fontSize: 7.5 } },
+      ]);
+    });
+  }
+
+  autoTable(doc, {
+    startY: y,
+    margin: { top: topY, left: marginL, right: marginR, bottom: TABLE_BOTTOM_MARGIN },
+    theme: 'grid',
+    showHead: 'everyPage',
+    rowPageBreak: 'avoid',
+    styles: {
+      font: 'times',
+      fontSize: 8.2,
+      textColor: [0, 0, 0],
+      lineColor: [0, 0, 0],
+      lineWidth: 0.2,
+      halign: 'center',
+      valign: 'middle',
+      cellPadding: { top: 1.2, bottom: 1.2, left: 1.6, right: 1.6 },
+    },
+    headStyles: {
+      fillColor: [242, 244, 247],
+      textColor: [0, 0, 0],
+      fontStyle: 'bold',
+      fontSize: 8.2,
+    },
+    columnStyles: {
+      0: { cellWidth: 8 },
+      1: { cellWidth: 42 },
+      2: { cellWidth: 16 },
+      3: { cellWidth: 30 },
+      4: { cellWidth: 28 },
+      5: { cellWidth: 23 },
+      6: { cellWidth: 25 },
+    },
+    head: [
+      [
+        'No.',
+        'Parameter yang diperiksa',
+        'Satuan',
+        'Kadar maksimum yang diperbolehkan',
+        'Metode Pengujian',
+        'Hasil Pengujian',
+        'Keterangan',
+      ],
+    ],
+    body: bodyRows,
+    willDrawPage: (hookData) => {
+      if (hookData.pageNumber > 1) {
+        drawKopBackground(doc, kopDataUrl);
+      }
+    },
+  });
+
+  y = (doc.lastAutoTable?.finalY ?? y + 60) + 5;
+  y = ensureSpaceOrAddPage(doc, y, 14, topY, kopDataUrl);
+
+  doc.setFont('times', 'normal');
+  doc.setFontSize(9);
+  doc.text(TEMPLATE_TEXT.kimiaAir.noteId, marginL, y);
+
+  doc.setFont('times', 'bold');
+  const labelKesimpulan = 'Kesimpulan : ';
+  doc.text(labelKesimpulan, marginL, y + 4.4);
+  const labelW = doc.getTextWidth(labelKesimpulan);
+
+  doc.setFont('times', 'normal');
+  const conclLines = doc.splitTextToSize(data.kesimpulan, contentW - labelW);
+  doc.text(conclLines, marginL + labelW, y + 4.4);
+  const afterConclY = y + 4.4 + conclLines.length * 4 + 6;
+
+  drawSignatureBlock(doc, afterConclY, data.signature, marginL, marginR, topY, kopDataUrl, 9.5);
+}
+
+function renderMakanan(doc: PdfWithAutoTable, data: MakananFormData, kopDataUrl: string): void {
+  const marginL = 25;
+  const marginR = 20;
+  const topY = 46;
+  const contentW = A4_W - marginL - marginR;
+
+  let y = drawTitleAndNumber(doc, topY, formatLetterNumber(data.letterNumber, 'upper'), true);
+  y = drawMetadataRows(
+    doc,
+    y,
+    marginL,
+    60,
+    [
+      { label: 'Jenis Sampel (Sample types)', value: data.jenisSampel },
+      { label: 'Berasal dari (Derived from)', value: data.berasalDari },
+      { label: 'Petugas (Officer)', value: data.petugas },
+      {
+        label: 'Diterima tanggal (Received on)',
+        value: formatIndonesianLongDate(data.diterimaTanggalIso),
+      },
+    ],
+    10,
+  );
+
+  const sampleCell = formatQuotedSampleCell(data.jenisMakanan, data.titikPengambilan);
+  const takenLine = formatShortDateWithTime(data.diambilTanggalIso, data.diambilJam);
+  const examinedLine = formatShortDateWithTime(data.diperiksaTanggalIso, data.diperiksaJam);
+  const dateCell = [takenLine, examinedLine].filter(Boolean).join('\n');
+
+  autoTable(doc, {
+    startY: y + 1,
+    margin: { top: topY, left: marginL, right: marginR, bottom: TABLE_BOTTOM_MARGIN },
+    theme: 'grid',
+    showHead: 'everyPage',
+    styles: {
+      font: 'times',
+      fontSize: 9.5,
+      textColor: [0, 0, 0],
+      lineColor: [0, 0, 0],
+      lineWidth: 0.2,
+      halign: 'center',
+      valign: 'middle',
+      cellPadding: 2.5,
+    },
+    headStyles: {
+      fillColor: [242, 244, 247],
+      textColor: [0, 0, 0],
+      fontStyle: 'bold',
+      fontSize: 9,
+    },
+    columnStyles: {
+      0: { cellWidth: 35 },
+      1: { cellWidth: 34 },
+      2: { cellWidth: 26 },
+      3: { cellWidth: 26 },
+      4: { cellWidth: 44 },
+    },
+    head: [
+      [
+        {
+          content: 'Jenis Makanan &\nTitik Pengambilan Sampel\n(Sampling point)',
+          rowSpan: 2,
+        },
+        {
+          content: 'Diambil Tgl/Jam\n(Taken date/time)\nDiperiksa Tgl/Jam\n(Examined date/time)',
+          rowSpan: 2,
+        },
+        { content: 'Hasil Uji CFU/gram Sampel\nTest Results CFU/gram Sample', colSpan: 2 },
+        {
+          content: `Baku Mutu (Quality Standard) :\n${TEMPLATE_TEXT.makanan.bakuMutuHeader}`,
+          rowSpan: 2,
+          styles: { fontSize: 8, fontStyle: 'normal' },
+        },
+      ],
+      [
+        { content: 'Total Coliform' },
+        { content: 'Escherichia coli', styles: { fontStyle: 'bolditalic' } },
+      ],
+    ],
+    body: [
+      [
+        sampleCell,
+        dateCell,
+        formatResultWithUnit(data.totalColiform, 'CFU/gr'),
+        formatResultWithUnit(data.escherichiaColi, 'CFU/gr'),
+        data.bakuMutu,
+      ],
+    ],
+    willDrawPage: (hookData) => {
+      if (hookData.pageNumber > 1) {
+        drawKopBackground(doc, kopDataUrl);
+      }
+    },
+  });
+
+  y = (doc.lastAutoTable?.finalY ?? y + 40) + 7;
+  const methodText = sanitizePdfText(
+    `${TEMPLATE_TEXT.makanan.methodPrefix}${TEMPLATE_TEXT.makanan.methodTestEn}${TEMPLATE_TEXT.makanan.methodBodyBeforeItalic}${TEMPLATE_TEXT.makanan.methodItalic}${TEMPLATE_TEXT.makanan.methodSuffix}`,
+  );
+
+  y = ensureSpaceOrAddPage(doc, y, 28, topY, kopDataUrl);
+  doc.setFont('times', 'normal');
+  doc.setFontSize(9.8);
+  const methodLines = doc.splitTextToSize(methodText, contentW);
+  doc.text(methodLines, marginL, y);
+  y += methodLines.length * 4.5 + 3;
+
+  doc.text(TEMPLATE_TEXT.makanan.noteId, marginL, y);
+  doc.setFont('times', 'italic');
+  doc.text(TEMPLATE_TEXT.makanan.noteEn, marginL, y + 4.5);
+
+  drawSignatureBlock(doc, y + 14, data.signature, marginL, marginR, topY, kopDataUrl, 10);
+}
+
+function renderUsapAlat(doc: PdfWithAutoTable, data: UsapAlatFormData, kopDataUrl: string): void {
+  const marginL = 25;
+  const marginR = 20;
+  const topY = 46;
+  const contentW = A4_W - marginL - marginR;
+
+  let y = drawTitleAndNumber(doc, topY, formatLetterNumber(data.letterNumber, 'upper'), true);
+  y = drawMetadataRows(
+    doc,
+    y,
+    marginL,
+    60,
+    [
+      { label: 'Jenis Sampel (Sample types)', value: data.jenisSampel },
+      { label: 'Berasal dari (Derived from)', value: data.berasalDari },
+      { label: 'Petugas (Officer)', value: data.petugas },
+      {
+        label: 'Diterima tanggal (Received on)',
+        value: formatIndonesianLongDate(data.diterimaTanggalIso),
+      },
+    ],
+    10,
+  );
+
+  const sampleCell = formatQuotedSampleCell(data.jenisAlat, data.titikPengambilan);
+  const takenLine = formatShortDateWithTime(data.diambilTanggalIso, data.diambilJam);
+  const examinedLine = formatShortDateWithTime(data.diperiksaTanggalIso, data.diperiksaJam);
+  const dateCell = [takenLine, examinedLine].filter(Boolean).join('\n');
+
+  autoTable(doc, {
+    startY: y + 1,
+    margin: { top: topY, left: marginL, right: marginR, bottom: TABLE_BOTTOM_MARGIN },
+    theme: 'grid',
+    showHead: 'everyPage',
+    styles: {
+      font: 'times',
+      fontSize: 9.5,
+      textColor: [0, 0, 0],
+      lineColor: [0, 0, 0],
+      lineWidth: 0.2,
+      halign: 'center',
+      valign: 'middle',
+      cellPadding: 2.5,
+    },
+    headStyles: {
+      fillColor: [242, 244, 247],
+      textColor: [0, 0, 0],
+      fontStyle: 'bold',
+      fontSize: 9,
+    },
+    columnStyles: {
+      0: { cellWidth: 42 },
+      1: { cellWidth: 38 },
+      2: { cellWidth: 38 },
+      3: { cellWidth: 47 },
+    },
+    head: [
+      [
+        'Jenis Sampel &\nTitik Pengambilan Sampel\n(Sampling point)',
+        'Diambil Tgl/Jam\n(Taken date/time)\nDiperiksa Tgl/Jam\n(Examined date/time)',
+        'Jumlah Koloni/cm²\nTotal Colony/cm²\n(CFU/cm²)',
+        {
+          content: `Baku Mutu (Quality Standard) :\n${TEMPLATE_TEXT.usapAlat.bakuMutuHeader}`,
+          styles: { fontSize: 8, fontStyle: 'normal' },
+        },
+      ],
+    ],
+    body: [
+      [
+        sampleCell,
+        dateCell,
+        formatResultWithUnit(data.jumlahKoloni, 'CFU/cm2'),
+        data.bakuMutu,
+      ],
+    ],
+    willDrawPage: (hookData) => {
+      if (hookData.pageNumber > 1) {
+        drawKopBackground(doc, kopDataUrl);
+      }
+    },
+  });
+
+  y = (doc.lastAutoTable?.finalY ?? y + 40) + 7;
+  const methodText = `${TEMPLATE_TEXT.usapAlat.methodPrefix}${TEMPLATE_TEXT.usapAlat.methodInfoEn}${TEMPLATE_TEXT.usapAlat.methodMid}${TEMPLATE_TEXT.usapAlat.methodTestEn}${TEMPLATE_TEXT.usapAlat.methodBody}`;
+
+  y = ensureSpaceOrAddPage(doc, y, 24, topY, kopDataUrl);
+  doc.setFont('times', 'normal');
+  doc.setFontSize(10);
+  const methodLines = doc.splitTextToSize(methodText, contentW);
+  doc.text(methodLines, marginL, y);
+  y += methodLines.length * 4.6 + 3;
+
+  doc.text(TEMPLATE_TEXT.usapAlat.noteId, marginL, y);
+  doc.setFont('times', 'italic');
+  doc.text(TEMPLATE_TEXT.usapAlat.noteEn, marginL, y + 4.5);
+
+  drawSignatureBlock(doc, y + 14, data.signature, marginL, marginR, topY, kopDataUrl, 10);
+}
+
+export async function generateLhuPdf(payload: AnyLhuPayload): Promise<Uint8Array> {
+  const kopDataUrl = await getKopDataUrl();
+  const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: 'a4',
+    compress: true,
+  }) as PdfWithAutoTable;
+
+  drawKopBackground(doc, kopDataUrl);
+
+  const isKimia = payload.type === 'kimia_air';
+  const marginL = isKimia ? 20 : 25;
+  const marginR = isKimia ? 18 : 20;
+
+  if (payload.type === 'air_minum') {
+    renderAirMinum(doc, payload.data, kopDataUrl);
+  } else if (payload.type === 'kimia_air') {
+    renderKimiaAir(doc, payload.data, kopDataUrl);
+  } else if (payload.type === 'makanan') {
+    renderMakanan(doc, payload.data, kopDataUrl);
+  } else {
+    renderUsapAlat(doc, payload.data, kopDataUrl);
+  }
+
+  // Draw official disclaimer + anti-gratifikasi Kemenkes box on EVERY page
+  const totalPages = doc.getNumberOfPages();
+  for (let page = 1; page <= totalPages; page++) {
+    doc.setPage(page);
+    drawOfficialFooter(doc, marginL, marginR);
+  }
+
+  const arrayBuffer = doc.output('arraybuffer');
+  return new Uint8Array(arrayBuffer);
+}

@@ -1,0 +1,703 @@
+import { useEffect, useRef, useState } from 'react';
+import { Maximize2, Minus, Plus, Printer } from 'lucide-react';
+import kopUrl from '../assets/kop-bbkk.png';
+import { OFFICIAL_FOOTER, TEMPLATE_TEXT } from '../constants/templates';
+import type { AnyLhuPayload, SignatureFields } from '../types/lhu';
+import {
+  formatIndonesianLongDate,
+  formatLetterNumber,
+  formatQuotedSampleCell,
+  formatResultWithUnit,
+  formatShortDateWithTime,
+  getSignatureLines,
+  normalizeDecimalComma,
+} from '../utils/formatters';
+
+interface A4LivePreviewProps {
+  payload: AnyLhuPayload;
+}
+
+// A4 at 96 DPI: 794px x 1123px
+const PAGE_WIDTH = 794;
+const PAGE_MIN_HEIGHT = 1123;
+const MIN_ZOOM = 0.4;
+const MAX_ZOOM = 1.2;
+const ZOOM_STEP = 0.08;
+
+function SignatureBlockPreview({ sig }: { sig: SignatureFields }) {
+  const { dateLine, roleLine, signatureSpace, nameLine } = getSignatureLines(sig);
+  return (
+    <div className="mt-6 flex justify-end">
+      <div className="w-[46%] text-left text-[10pt] leading-[1.35]">
+        <div className="whitespace-pre">{dateLine}</div>
+        <div>{roleLine || '\u00A0'}</div>
+        {signatureSpace ? (
+          <div className="my-[38px] pl-[22pt] font-normal">{signatureSpace}</div>
+        ) : (
+          <div className="h-12" />
+        )}
+        <div>{nameLine || '\u00A0'}</div>
+      </div>
+    </div>
+  );
+}
+
+function MultilineText({ text, fallback = '' }: { text: string; fallback?: string }) {
+  const content = text.trim() ? text : fallback;
+  return (
+    <>
+      {content.split('\n').map((line, i) => (
+        <span key={i}>
+          {i > 0 && <br />}
+          {line}
+        </span>
+      ))}
+    </>
+  );
+}
+
+export function A4LivePreview({ payload }: A4LivePreviewProps) {
+  const [zoom, setZoom] = useState(0.72);
+  const [paperHeight, setPaperHeight] = useState(PAGE_MIN_HEIGHT);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const paperRef = useRef<HTMLElement | null>(null);
+
+  const isKimia = payload.type === 'kimia_air';
+  const letterNumberText = formatLetterNumber(
+    payload.data.letterNumber,
+    isKimia ? 'title' : 'upper',
+  );
+
+  // Keep scaled wrapper height synced when Kimia Air grows beyond 1 page
+  useEffect(() => {
+    const el = paperRef.current;
+    if (!el) return;
+
+    const syncHeight = () => {
+      const measured = el.offsetHeight;
+      if (measured > 0) setPaperHeight(measured);
+    };
+
+    syncHeight();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(syncHeight);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [payload]);
+
+  const adjustZoom = (delta: number) => {
+    setZoom((prev) => {
+      const next = Number((prev + delta).toFixed(2));
+      return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, next));
+    });
+  };
+
+  const fitToWidth = () => {
+    const container = scrollRef.current;
+    if (!container) return;
+    const availableWidth = Math.max(320, container.clientWidth - 48);
+    const computed = Number((availableWidth / PAGE_WIDTH).toFixed(2));
+    setZoom(Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, computed)));
+  };
+
+  const estimatedPages = Math.max(1, Math.ceil((paperHeight - 24) / PAGE_MIN_HEIGHT));
+
+  return (
+    <div className="print-stage flex h-full flex-col bg-[var(--desk)]">
+      <div className="no-print flex flex-wrap items-center justify-between gap-2 px-5 py-2.5 text-[13px] text-[var(--mute)]">
+        <div className="flex items-center gap-2">
+          <span>Pratinjau langsung · kertas A4</span>
+          {estimatedPages > 1 && (
+            <span className="rounded-full bg-[var(--panel)] px-2 py-0.5 text-[11.5px] font-medium text-[var(--ink)] border border-[var(--line)]">
+              ~{estimatedPages} halaman
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => adjustZoom(-ZOOM_STEP)}
+            disabled={zoom <= MIN_ZOOM}
+            className="lhu-icon-btn h-[30px] w-[30px]"
+            aria-label="Perkecil pratinjau"
+            title="Perkecil"
+          >
+            <Minus className="h-3.5 w-3.5" />
+          </button>
+          <output className="min-w-[44px] text-center text-[13px] font-semibold text-[var(--ink)]">
+            {Math.round(zoom * 100)}%
+          </output>
+          <button
+            type="button"
+            onClick={() => adjustZoom(ZOOM_STEP)}
+            disabled={zoom >= MAX_ZOOM}
+            className="lhu-icon-btn h-[30px] w-[30px]"
+            aria-label="Perbesar pratinjau"
+            title="Perbesar"
+          >
+            <Plus className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={fitToWidth}
+            className="lhu-icon-btn h-[30px] w-[30px]"
+            aria-label="Sesuaikan lebar layar"
+            title="Sesuaikan lebar"
+          >
+            <Maximize2 className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="lhu-icon-btn h-[30px] w-[30px]"
+            aria-label="Cetak pratinjau"
+            title="Cetak (Ctrl+P)"
+          >
+            <Printer className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+
+      <div ref={scrollRef} className="print-scroll flex-1 overflow-auto px-6 pt-1 pb-12">
+        <div
+          className="print-sheet-wrap mx-auto"
+          style={{
+            width: `${Math.round(PAGE_WIDTH * zoom)}px`,
+            height: `${Math.ceil(paperHeight * zoom)}px`,
+          }}
+        >
+          <article
+            ref={paperRef}
+            className="a4-preview-font print-paper relative flex flex-col justify-between bg-white text-black"
+            style={{
+              width: `${PAGE_WIDTH}px`,
+              minHeight: `${PAGE_MIN_HEIGHT}px`,
+              transform: `scale(${zoom})`,
+              transformOrigin: 'top left',
+              boxShadow: '0 1px 3px rgba(0,0,0,0.12), 0 12px 32px rgba(0,0,0,0.10)',
+              backgroundImage: `url(${kopUrl})`,
+              backgroundSize: `${Math.round(PAGE_WIDTH * 0.9)}px ${Math.round(PAGE_MIN_HEIGHT * 0.9)}px`,
+              backgroundRepeat: 'no-repeat',
+              backgroundPosition: 'top center',
+              paddingTop: isKimia ? '163px' : '173px',
+              paddingLeft: isKimia ? '75px' : '94px',
+              paddingRight: isKimia ? '68px' : '75px',
+              paddingBottom: '166px',
+            }}
+          >
+            <div>
+              {/* Title & Letter Number */}
+              <div className="text-center">
+                <div className="text-[13.5pt] font-bold underline decoration-1 underline-offset-2">
+                  LAPORAN HASIL UJI (<span className="italic">TEST REPORT</span>)
+                  {!isKimia && '*'}
+                </div>
+                <div className="mt-0.5 whitespace-pre text-[11pt]">{letterNumberText}</div>
+              </div>
+
+              {/* Body per template */}
+              {payload.type === 'air_minum' && (
+                <div className="mt-4 text-[10pt]">
+                  <table className="w-full border-collapse leading-[1.35]">
+                    <tbody>
+                      <tr>
+                        <td className="w-[45%] py-0.5">
+                          Jenis Sampel (<span className="italic">Sample types</span>)
+                        </td>
+                        <td className="w-4 text-center">:</td>
+                        <td>{payload.data.jenisSampel}</td>
+                      </tr>
+                      <tr>
+                        <td className="py-0.5">
+                          Berasal dari (<span className="italic">Derived from</span>)
+                        </td>
+                        <td className="text-center">:</td>
+                        <td>{payload.data.berasalDari}</td>
+                      </tr>
+                      <tr>
+                        <td className="py-0.5">
+                          Diambil/dikirim oleh (<span className="italic">Taken/sent by</span>)
+                        </td>
+                        <td className="text-center">:</td>
+                        <td>{payload.data.petugas}</td>
+                      </tr>
+                      <tr>
+                        <td className="py-0.5">
+                          Diterima tanggal (<span className="italic">Received on</span>)
+                        </td>
+                        <td className="text-center">:</td>
+                        <td>{formatIndonesianLongDate(payload.data.diterimaTanggalIso)}</td>
+                      </tr>
+                      <tr>
+                        <td className="py-0.5">
+                          Hasil uji sebagai berikut (
+                          <span className="italic">Results as follow</span>)
+                        </td>
+                        <td className="text-center">:</td>
+                        <td />
+                      </tr>
+                    </tbody>
+                  </table>
+
+                  <table className="mt-3 w-full border-collapse border border-black text-center text-[9.5pt]">
+                    <thead>
+                      <tr className="bg-[#f2f4f7]">
+                        <th rowSpan={2} className="w-[21%] border border-black p-1.5 font-bold">
+                          Titik Pengambilan Sampel
+                          <div className="font-normal italic">(Sampling point)</div>
+                        </th>
+                        <th rowSpan={2} className="w-[21%] border border-black p-1.5 font-bold">
+                          Diambil Tgl/Jam
+                          <div className="font-normal italic">(Taken date/time)</div>
+                          Diperiksa Tgl/Jam
+                          <div className="font-normal italic">(Examined date/time)</div>
+                        </th>
+                        <th colSpan={2} className="w-[33%] border border-black p-1.5 font-bold">
+                          Hasil Uji CFU/ml Sampel
+                          <div className="font-normal italic">Test Results CFU/ml Sample</div>
+                        </th>
+                        <th
+                          rowSpan={2}
+                          className="w-[25%] border border-black p-1.5 text-[8.5pt] font-normal"
+                        >
+                          <div className="font-bold">
+                            Baku Mutu (<span className="italic">Requirements</span>) :
+                          </div>
+                          {TEMPLATE_TEXT.airMinum.bakuMutuHeader}
+                        </th>
+                      </tr>
+                      <tr className="bg-[#f2f4f7]">
+                        <th className="border border-black p-1 font-bold">Total Coliform</th>
+                        <th className="border border-black p-1 font-bold italic">
+                          Escherichia coli
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td className="border border-black p-2.5">
+                          <MultilineText text={payload.data.titikPengambilan} />
+                        </td>
+                        <td className="border border-black p-2.5">
+                          <MultilineText
+                            text={[
+                              formatShortDateWithTime(
+                                payload.data.diambilTanggalIso,
+                                payload.data.diambilJam,
+                              ),
+                              formatShortDateWithTime(
+                                payload.data.diperiksaTanggalIso,
+                                payload.data.diperiksaJam,
+                              ),
+                            ]
+                              .filter(Boolean)
+                              .join('\n')}
+                          />
+                        </td>
+                        <td className="border border-black p-2.5">
+                          {formatResultWithUnit(payload.data.totalColiform, 'CFU/ml')}
+                        </td>
+                        <td className="border border-black p-2.5">
+                          {formatResultWithUnit(payload.data.escherichiaColi, 'CFU/ml')}
+                        </td>
+                        <td className="border border-black p-2.5">{payload.data.bakuMutu}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+
+                  <p className="mt-3 text-[10pt] leading-[1.35]">
+                    {TEMPLATE_TEXT.airMinum.methodPrefix}
+                    <span className="italic">{TEMPLATE_TEXT.airMinum.methodInfoEn}</span>
+                    {TEMPLATE_TEXT.airMinum.methodMid}
+                    <span className="italic">{TEMPLATE_TEXT.airMinum.methodTestEn}</span>
+                    {TEMPLATE_TEXT.airMinum.methodBodyBeforeItalic}
+                    <span className="italic">{TEMPLATE_TEXT.airMinum.methodItalic}</span>
+                    {TEMPLATE_TEXT.airMinum.methodSuffix}
+                  </p>
+                  <p className="mt-2 text-[10pt] leading-[1.35]">
+                    {TEMPLATE_TEXT.airMinum.noteId}
+                    <br />
+                    <span className="italic">{TEMPLATE_TEXT.airMinum.noteEn}</span>
+                  </p>
+                  <SignatureBlockPreview sig={payload.data.signature} />
+                </div>
+              )}
+
+              {payload.type === 'kimia_air' && (
+                <div className="mt-2.5 text-[9.5pt]">
+                  <table className="w-full border-collapse leading-[1.28]">
+                    <tbody>
+                      <tr>
+                        <td className="w-[27%] py-[1px]">Jenis air</td>
+                        <td className="w-4 text-center">:</td>
+                        <td>{payload.data.jenisAir}</td>
+                      </tr>
+                      <tr>
+                        <td className="py-[1px]">Berasal dari</td>
+                        <td className="text-center">:</td>
+                        <td>{payload.data.berasalDari}</td>
+                      </tr>
+                      <tr>
+                        <td className="py-[1px]">Petugas</td>
+                        <td className="text-center">:</td>
+                        <td>{payload.data.petugas}</td>
+                      </tr>
+                      <tr>
+                        <td className="py-[1px]">Diambil/diterima tgl.</td>
+                        <td className="text-center">:</td>
+                        <td>
+                          {formatIndonesianLongDate(payload.data.diambilDiterimaTanggalIso)}
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="py-[1px]">Lokasi pengambilan</td>
+                        <td className="text-center">:</td>
+                        <td>{payload.data.lokasiPengambilan}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+
+                  <div className="mt-2 text-center font-bold leading-[1.25]">
+                    <div className="text-[9.5pt]">{TEMPLATE_TEXT.kimiaAir.subtitleLine1}</div>
+                    <div className="text-[8.8pt]">{TEMPLATE_TEXT.kimiaAir.subtitleLine2}</div>
+                    <div className="text-[8.8pt]">{TEMPLATE_TEXT.kimiaAir.subtitleLine3}</div>
+                  </div>
+
+                  <table className="mt-1.5 w-full border-collapse border border-black text-[8.2pt] leading-[1.2]">
+                    <thead>
+                      <tr className="bg-[#f2f4f7] text-center font-bold">
+                        <th className="w-[5%] border border-black px-1 py-1">No.</th>
+                        <th className="w-[24%] border border-black px-1 py-1">
+                          Parameter yang diperiksa
+                        </th>
+                        <th className="w-[10%] border border-black px-1 py-1">Satuan</th>
+                        <th className="w-[18%] border border-black px-1 py-1">
+                          Kadar maksimum yang diperbolehkan
+                        </th>
+                        <th className="w-[16%] border border-black px-1 py-1">Metode Pengujian</th>
+                        <th className="w-[13%] border border-black px-1 py-1">Hasil Pengujian</th>
+                        <th className="w-[14%] border border-black px-1 py-1">Keterangan</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {payload.data.groups
+                        .filter((g) => g.parameters.length > 0)
+                        .map((group) => (
+                          <FragmentGroupPreview key={group.id} group={group} />
+                        ))}
+                    </tbody>
+                  </table>
+
+                  <div className="mt-2 text-[9pt] leading-[1.3]">
+                    <div>{TEMPLATE_TEXT.kimiaAir.noteId}</div>
+                    <div>
+                      <span className="font-bold">Kesimpulan : </span>
+                      {payload.data.kesimpulan}
+                    </div>
+                  </div>
+                  <SignatureBlockPreview sig={payload.data.signature} />
+                </div>
+              )}
+
+              {payload.type === 'makanan' && (
+                <div className="mt-4 text-[10pt]">
+                  <table className="w-full border-collapse leading-[1.35]">
+                    <tbody>
+                      <tr>
+                        <td className="w-[41%] py-0.5">
+                          Jenis Sampel (<span className="italic">Sample types</span>)
+                        </td>
+                        <td className="w-4 text-center">:</td>
+                        <td>{payload.data.jenisSampel}</td>
+                      </tr>
+                      <tr>
+                        <td className="py-0.5">
+                          Berasal dari (<span className="italic">Derived from</span>)
+                        </td>
+                        <td className="text-center">:</td>
+                        <td>{payload.data.berasalDari}</td>
+                      </tr>
+                      <tr>
+                        <td className="py-0.5">
+                          Petugas (<span className="italic">Officer</span>)
+                        </td>
+                        <td className="text-center">:</td>
+                        <td>{payload.data.petugas}</td>
+                      </tr>
+                      <tr>
+                        <td className="py-0.5">
+                          Diterima tanggal (<span className="italic">Received on</span>)
+                        </td>
+                        <td className="text-center">:</td>
+                        <td>{formatIndonesianLongDate(payload.data.diterimaTanggalIso)}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+
+                  <table className="mt-3 w-full border-collapse border border-black text-center text-[9.5pt]">
+                    <thead>
+                      <tr className="bg-[#f2f4f7]">
+                        <th rowSpan={2} className="w-[21%] border border-black p-1.5 font-bold">
+                          Jenis Makanan &amp;
+                          <br />
+                          Titik Pengambilan Sampel
+                          <div className="font-normal italic">(Sampling point)</div>
+                        </th>
+                        <th rowSpan={2} className="w-[21%] border border-black p-1.5 font-bold">
+                          Diambil Tgl/Jam
+                          <div className="font-normal italic">(Taken date/time)</div>
+                          Diperiksa Tgl/Jam
+                          <div className="font-normal italic">(Examined date/time)</div>
+                        </th>
+                        <th colSpan={2} className="w-[33%] border border-black p-1.5 font-bold">
+                          Hasil Uji CFU/gram Sampel
+                          <div className="font-normal italic">Test Results CFU/gram Sample</div>
+                        </th>
+                        <th
+                          rowSpan={2}
+                          className="w-[25%] border border-black p-1.5 text-[8.5pt] font-normal"
+                        >
+                          <div className="font-bold">
+                            Baku Mutu (<span className="italic">Quality Standard</span>) :
+                          </div>
+                          {TEMPLATE_TEXT.makanan.bakuMutuHeader}
+                        </th>
+                      </tr>
+                      <tr className="bg-[#f2f4f7]">
+                        <th className="border border-black p-1 font-bold">Total Coliform</th>
+                        <th className="border border-black p-1 font-bold italic">
+                          Escherichia coli
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td className="border border-black p-2.5">
+                          <MultilineText
+                            text={formatQuotedSampleCell(
+                              payload.data.jenisMakanan,
+                              payload.data.titikPengambilan,
+                            )}
+                          />
+                        </td>
+                        <td className="border border-black p-2.5">
+                          <MultilineText
+                            text={[
+                              formatShortDateWithTime(
+                                payload.data.diambilTanggalIso,
+                                payload.data.diambilJam,
+                              ),
+                              formatShortDateWithTime(
+                                payload.data.diperiksaTanggalIso,
+                                payload.data.diperiksaJam,
+                              ),
+                            ]
+                              .filter(Boolean)
+                              .join('\n')}
+                          />
+                        </td>
+                        <td className="border border-black p-2.5">
+                          {formatResultWithUnit(payload.data.totalColiform, 'CFU/gr')}
+                        </td>
+                        <td className="border border-black p-2.5">
+                          {formatResultWithUnit(payload.data.escherichiaColi, 'CFU/gr')}
+                        </td>
+                        <td className="border border-black p-2.5">{payload.data.bakuMutu}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+
+                  <p className="mt-3 text-justify text-[10pt] leading-[1.35]">
+                    {TEMPLATE_TEXT.makanan.methodPrefix}
+                    <span className="italic">{TEMPLATE_TEXT.makanan.methodTestEn}</span>
+                    {TEMPLATE_TEXT.makanan.methodBodyBeforeItalic}
+                    <span className="italic">{TEMPLATE_TEXT.makanan.methodItalic}</span>
+                    {TEMPLATE_TEXT.makanan.methodSuffix}
+                  </p>
+                  <p className="mt-2 text-[10pt] leading-[1.35]">
+                    {TEMPLATE_TEXT.makanan.noteId}
+                    <br />
+                    <span className="italic">{TEMPLATE_TEXT.makanan.noteEn}</span>
+                  </p>
+                  <SignatureBlockPreview sig={payload.data.signature} />
+                </div>
+              )}
+
+              {payload.type === 'usap_alat' && (
+                <div className="mt-4 text-[10pt]">
+                  <table className="w-full border-collapse leading-[1.35]">
+                    <tbody>
+                      <tr>
+                        <td className="w-[41%] py-0.5">
+                          Jenis Sampel (<span className="italic">Sample types</span>)
+                        </td>
+                        <td className="w-4 text-center">:</td>
+                        <td>{payload.data.jenisSampel}</td>
+                      </tr>
+                      <tr>
+                        <td className="py-0.5">
+                          Berasal dari (<span className="italic">Derived from</span>)
+                        </td>
+                        <td className="text-center">:</td>
+                        <td>{payload.data.berasalDari}</td>
+                      </tr>
+                      <tr>
+                        <td className="py-0.5">
+                          Petugas (<span className="italic">Officer</span>)
+                        </td>
+                        <td className="text-center">:</td>
+                        <td>{payload.data.petugas}</td>
+                      </tr>
+                      <tr>
+                        <td className="py-0.5">
+                          Diterima tanggal (<span className="italic">Received on</span>)
+                        </td>
+                        <td className="text-center">:</td>
+                        <td>{formatIndonesianLongDate(payload.data.diterimaTanggalIso)}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+
+                  <table className="mt-3 w-full border-collapse border border-black text-center text-[9.5pt]">
+                    <thead>
+                      <tr className="bg-[#f2f4f7]">
+                        <th className="w-[25%] border border-black p-1.5 font-bold">
+                          Jenis Sampel &amp;
+                          <br />
+                          Titik Pengambilan Sampel
+                          <div className="font-normal italic">(Sampling point)</div>
+                        </th>
+                        <th className="w-[24%] border border-black p-1.5 font-bold">
+                          Diambil Tgl/Jam
+                          <div className="font-normal italic">(Taken date/time)</div>
+                          Diperiksa Tgl/Jam
+                          <div className="font-normal italic">(Examined date/time)</div>
+                        </th>
+                        <th className="w-[24%] border border-black p-1.5 font-bold">
+                          Jumlah Koloni/cm²
+                          <div className="font-normal italic">Total Colony/cm²</div>
+                          (CFU/cm²)
+                        </th>
+                        <th className="w-[27%] border border-black p-1.5 text-[8.5pt] font-normal">
+                          <div className="font-bold">
+                            Baku Mutu (<span className="italic">Quality Standard</span>) :
+                          </div>
+                          {TEMPLATE_TEXT.usapAlat.bakuMutuHeader}
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td className="border border-black p-2.5">
+                          <MultilineText
+                            text={formatQuotedSampleCell(
+                              payload.data.jenisAlat,
+                              payload.data.titikPengambilan,
+                            )}
+                          />
+                        </td>
+                        <td className="border border-black p-2.5">
+                          <MultilineText
+                            text={[
+                              formatShortDateWithTime(
+                                payload.data.diambilTanggalIso,
+                                payload.data.diambilJam,
+                              ),
+                              formatShortDateWithTime(
+                                payload.data.diperiksaTanggalIso,
+                                payload.data.diperiksaJam,
+                              ),
+                            ]
+                              .filter(Boolean)
+                              .join('\n')}
+                          />
+                        </td>
+                        <td className="border border-black p-2.5">
+                          {formatResultWithUnit(payload.data.jumlahKoloni, 'CFU/cm2')}
+                        </td>
+                        <td className="border border-black p-2.5">{payload.data.bakuMutu}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+
+                  <p className="mt-3 text-[10pt] leading-[1.35]">
+                    {TEMPLATE_TEXT.usapAlat.methodPrefix}
+                    <span className="italic">{TEMPLATE_TEXT.usapAlat.methodInfoEn}</span>
+                    {TEMPLATE_TEXT.usapAlat.methodMid}
+                    <span className="italic">{TEMPLATE_TEXT.usapAlat.methodTestEn}</span>
+                    {TEMPLATE_TEXT.usapAlat.methodBody}
+                  </p>
+                  <p className="mt-2 text-[10pt] leading-[1.35]">
+                    {TEMPLATE_TEXT.usapAlat.noteId}
+                    <br />
+                    <span className="italic">{TEMPLATE_TEXT.usapAlat.noteEn}</span>
+                  </p>
+                  <SignatureBlockPreview sig={payload.data.signature} />
+                </div>
+              )}
+            </div>
+
+            {/* Official Footer (Disclaimer + Anti-Gratifikasi Box) */}
+            <div className="mt-6 pt-2">
+              <div className="text-[7.5pt] leading-[1.25]">
+                <div>{OFFICIAL_FOOTER.disclaimerId}</div>
+                <div className="italic">{OFFICIAL_FOOTER.disclaimerEn}</div>
+              </div>
+              <div className="mt-1 border border-slate-500 px-2.5 py-1.5 text-center text-[7pt] leading-[1.25] text-slate-700">
+                “{OFFICIAL_FOOTER.antiGratifikasi}”
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function FragmentGroupPreview({
+  group,
+}: {
+  group: {
+    id: string;
+    title: string;
+    parameters: Array<{
+      id: string;
+      name: string;
+      unit: string;
+      maxLimit: string;
+      method: string;
+      result: string;
+      note: string;
+    }>;
+  };
+}) {
+  return (
+    <>
+      <tr className="bg-[#fafafa]">
+        <td className="border border-black px-1 py-0.5" />
+        <td className="border border-black px-1.5 py-0.5 font-bold">{group.title}</td>
+        <td className="border border-black px-1 py-0.5" />
+        <td className="border border-black px-1 py-0.5" />
+        <td className="border border-black px-1 py-0.5" />
+        <td className="border border-black px-1 py-0.5" />
+        <td className="border border-black px-1 py-0.5" />
+      </tr>
+      {group.parameters.map((param, idx) => (
+        <tr key={param.id}>
+          <td className="border border-black px-1 py-0.5 text-center">{idx + 1}.</td>
+          <td className="border border-black px-1.5 py-0.5">{param.name}</td>
+          <td className="border border-black px-1 py-0.5 text-center">{param.unit}</td>
+          <td className="border border-black px-1 py-0.5 text-center">{param.maxLimit}</td>
+          <td className="border border-black px-1 py-0.5 text-center text-[7.5pt]">
+            <MultilineText text={param.method} />
+          </td>
+          <td className="border border-black px-1 py-0.5 text-center">
+            {normalizeDecimalComma(param.result)}
+          </td>
+          <td className="border border-black px-1 py-0.5 text-[7.5pt]">{param.note}</td>
+        </tr>
+      ))}
+    </>
+  );
+}

@@ -1,0 +1,371 @@
+import {
+  AlignmentType,
+  BorderStyle,
+  Footer,
+  Header,
+  HorizontalPositionRelativeFrom,
+  ImageRun,
+  Paragraph,
+  ShadingType,
+  Table,
+  TableCell,
+  TableRow,
+  TextRun,
+  UnderlineType,
+  VerticalPositionRelativeFrom,
+  WidthType,
+} from 'docx';
+import kopUrl from '../../assets/kop-bbkk.png';
+import { OFFICIAL_FOOTER } from '../../constants/templates';
+import type { SignatureFields } from '../../types/lhu';
+import { getSignatureLines } from '../../utils/formatters';
+
+export const FONT_FAMILY = 'Times New Roman';
+
+// A4 Portrait in twips (dxa): 210mm x 297mm
+export const A4_PAGE_SIZE = {
+  width: 11906,
+  height: 16838,
+} as const;
+
+export const NO_BORDERS = {
+  top: { style: BorderStyle.NONE, size: 0, color: 'auto' },
+  bottom: { style: BorderStyle.NONE, size: 0, color: 'auto' },
+  left: { style: BorderStyle.NONE, size: 0, color: 'auto' },
+  right: { style: BorderStyle.NONE, size: 0, color: 'auto' },
+  insideHorizontal: { style: BorderStyle.NONE, size: 0, color: 'auto' },
+  insideVertical: { style: BorderStyle.NONE, size: 0, color: 'auto' },
+} as const;
+
+export const THIN_BORDERS = {
+  top: { style: BorderStyle.SINGLE, size: 4, color: '000000' },
+  bottom: { style: BorderStyle.SINGLE, size: 4, color: '000000' },
+  left: { style: BorderStyle.SINGLE, size: 4, color: '000000' },
+  right: { style: BorderStyle.SINGLE, size: 4, color: '000000' },
+  insideHorizontal: { style: BorderStyle.SINGLE, size: 4, color: '000000' },
+  insideVertical: { style: BorderStyle.SINGLE, size: 4, color: '000000' },
+} as const;
+
+export const BOX_BORDERS = {
+  top: { style: BorderStyle.SINGLE, size: 6, color: '555555' },
+  bottom: { style: BorderStyle.SINGLE, size: 6, color: '555555' },
+  left: { style: BorderStyle.SINGLE, size: 6, color: '555555' },
+  right: { style: BorderStyle.SINGLE, size: 6, color: '555555' },
+} as const;
+
+export const HEADER_SHADING = {
+  type: ShadingType.CLEAR,
+  color: 'auto',
+  fill: 'F2F4F7',
+} as const;
+
+export const GROUP_SHADING = {
+  type: ShadingType.CLEAR,
+  color: 'auto',
+  fill: 'FAFAFA',
+} as const;
+
+let cachedKopBytes: Uint8Array | null = null;
+
+export async function getKopImageBytes(): Promise<Uint8Array> {
+  if (cachedKopBytes) return cachedKopBytes;
+  const response = await fetch(kopUrl);
+  const buffer = await response.arrayBuffer();
+  cachedKopBytes = new Uint8Array(buffer);
+  return cachedKopBytes;
+}
+
+export function run(
+  text: string,
+  opts?: {
+    sizePt?: number;
+    bold?: boolean;
+    italics?: boolean;
+    underline?: boolean;
+    color?: string;
+  },
+): TextRun {
+  return new TextRun({
+    text,
+    font: FONT_FAMILY,
+    size: Math.round((opts?.sizePt ?? 10) * 2),
+    bold: opts?.bold,
+    italics: opts?.italics,
+    color: opts?.color ?? '000000',
+    underline: opts?.underline ? { type: UnderlineType.SINGLE } : undefined,
+  });
+}
+
+export function createOfficialHeader(kopBytes: Uint8Array): Header {
+  // 90% scaled A4 letterhead centered horizontally so it repeats cleanly on every page
+  return new Header({
+    children: [
+      new Paragraph({
+        spacing: { before: 0, after: 0 },
+        children: [
+          new ImageRun({
+            type: 'png',
+            data: kopBytes,
+            transformation: {
+              width: 715,
+              height: 1011,
+            },
+            floating: {
+              behindDocument: true,
+              allowOverlap: true,
+              horizontalPosition: {
+                relative: HorizontalPositionRelativeFrom.PAGE,
+                offset: 378000, // (210mm - 189mm) / 2 = 10.5mm in EMU
+              },
+              verticalPosition: {
+                relative: VerticalPositionRelativeFrom.PAGE,
+                offset: 0,
+              },
+            },
+          }),
+        ],
+      }),
+    ],
+  });
+}
+
+export function createOfficialFooter(): Footer {
+  return new Footer({
+    children: [
+      new Paragraph({
+        alignment: AlignmentType.LEFT,
+        spacing: { before: 0, after: 40, line: 220 },
+        children: [
+          run(OFFICIAL_FOOTER.disclaimerId, { sizePt: 7.5 }),
+          new TextRun({ break: 1 }),
+          run(OFFICIAL_FOOTER.disclaimerEn, { sizePt: 7.5, italics: true }),
+        ],
+      }),
+      new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE },
+        borders: {
+          ...BOX_BORDERS,
+          insideHorizontal: { style: BorderStyle.NONE, size: 0, color: 'auto' },
+          insideVertical: { style: BorderStyle.NONE, size: 0, color: 'auto' },
+        },
+        rows: [
+          new TableRow({
+            cantSplit: true,
+            children: [
+              new TableCell({
+                margins: { top: 60, bottom: 60, left: 100, right: 100 },
+                children: [
+                  new Paragraph({
+                    alignment: AlignmentType.CENTER,
+                    spacing: { before: 0, after: 0, line: 210 },
+                    children: [
+                      run(`“${OFFICIAL_FOOTER.antiGratifikasi}”`, {
+                        sizePt: 7,
+                        color: '333333',
+                      }),
+                    ],
+                  }),
+                ],
+              }),
+            ],
+          }),
+        ],
+      }),
+    ],
+  });
+}
+
+export function createReportTitleParagraphs(
+  letterNumberText: string,
+  withAsterisk: boolean,
+): Paragraph[] {
+  return [
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { before: 0, after: 40 },
+      children: [
+        run('LAPORAN HASIL UJI (', { sizePt: 13.5, bold: true, underline: true }),
+        run('TEST REPORT', {
+          sizePt: 13.5,
+          bold: true,
+          italics: true,
+          underline: true,
+        }),
+        run(withAsterisk ? ')*' : ')', { sizePt: 13.5, bold: true, underline: true }),
+      ],
+    }),
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { before: 0, after: 140 },
+      children: [run(letterNumberText, { sizePt: 11 })],
+    }),
+  ];
+}
+
+export function createMetadataTable(
+  rows: ReadonlyArray<{ label: string; value: string; italicPart?: string }>,
+  colWidths: [number, number, number],
+  fontSizePt = 10,
+): Table {
+  return new Table({
+    width: { size: colWidths[0] + colWidths[1] + colWidths[2], type: WidthType.DXA },
+    columnWidths: [...colWidths],
+    borders: NO_BORDERS,
+    rows: rows.map((item) => {
+      const labelRuns: TextRun[] = item.italicPart
+        ? [
+            run(item.label, { sizePt: fontSizePt }),
+            run(' (', { sizePt: fontSizePt }),
+            run(item.italicPart, { sizePt: fontSizePt, italics: true }),
+            run(')', { sizePt: fontSizePt }),
+          ]
+        : [run(item.label, { sizePt: fontSizePt })];
+
+      return new TableRow({
+        cantSplit: true,
+        children: [
+          new TableCell({
+            width: { size: colWidths[0], type: WidthType.DXA },
+            margins: { top: 20, bottom: 20, left: 0, right: 40 },
+            children: [
+              new Paragraph({
+                spacing: { before: 0, after: 0, line: 240 },
+                children: labelRuns,
+              }),
+            ],
+          }),
+          new TableCell({
+            width: { size: colWidths[1], type: WidthType.DXA },
+            margins: { top: 20, bottom: 20, left: 20, right: 20 },
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                spacing: { before: 0, after: 0, line: 240 },
+                children: [run(':', { sizePt: fontSizePt })],
+              }),
+            ],
+          }),
+          new TableCell({
+            width: { size: colWidths[2], type: WidthType.DXA },
+            margins: { top: 20, bottom: 20, left: 40, right: 0 },
+            children: [
+              new Paragraph({
+                spacing: { before: 0, after: 0, line: 240 },
+                children: [run(item.value, { sizePt: fontSizePt })],
+              }),
+            ],
+          }),
+        ],
+      });
+    }),
+  });
+}
+
+export function createSignatureTable(
+  sig: SignatureFields,
+  totalWidthDxa: number,
+  fontSizePt = 10,
+): Table {
+  const { dateLine, roleLine, signatureSpace, nameLine } = getSignatureLines(sig);
+  const leftWidth = Math.round(totalWidthDxa * 0.54);
+  const rightWidth = totalWidthDxa - leftWidth;
+
+  const rightParagraphs: Paragraph[] = [
+    new Paragraph({
+      spacing: { before: 0, after: 20 },
+      children: [run(dateLine, { sizePt: fontSizePt })],
+    }),
+    new Paragraph({
+      spacing: { before: 0, after: signatureSpace ? 560 : 620 },
+      children: [run(roleLine, { sizePt: fontSizePt })],
+    }),
+  ];
+
+  if (signatureSpace) {
+    rightParagraphs.push(
+      new Paragraph({
+        // Align "${ttd_pengirim}" under the second "a" in "${jabatan_pengirim},"
+        indent: { left: 440 },
+        spacing: { before: 0, after: 560 },
+        children: [run(signatureSpace, { sizePt: fontSizePt })],
+      }),
+    );
+  }
+
+  rightParagraphs.push(
+    new Paragraph({
+      spacing: { before: 0, after: 0 },
+      children: [run(nameLine, { sizePt: fontSizePt })],
+    }),
+  );
+
+  return new Table({
+    width: { size: totalWidthDxa, type: WidthType.DXA },
+    columnWidths: [leftWidth, rightWidth],
+    borders: NO_BORDERS,
+    rows: [
+      new TableRow({
+        cantSplit: true,
+        children: [
+          new TableCell({
+            width: { size: leftWidth, type: WidthType.DXA },
+            children: [new Paragraph({ children: [] })],
+          }),
+          new TableCell({
+            width: { size: rightWidth, type: WidthType.DXA },
+            children: rightParagraphs,
+          }),
+        ],
+      }),
+    ],
+  });
+}
+
+export function multilineParagraphs(
+  text: string,
+  opts?: {
+    sizePt?: number;
+    bold?: boolean;
+    italics?: boolean;
+    alignment?: (typeof AlignmentType)[keyof typeof AlignmentType];
+  },
+): Paragraph[] {
+  const lines = text.split('\n');
+  return lines.map(
+    (line) =>
+      new Paragraph({
+        alignment: opts?.alignment ?? AlignmentType.CENTER,
+        spacing: { before: 0, after: 0, line: 220 },
+        children: [
+          run(line, {
+            sizePt: opts?.sizePt ?? 9.5,
+            bold: opts?.bold,
+            italics: opts?.italics,
+          }),
+        ],
+      }),
+  );
+}
+
+export function makeCell(options: {
+  widthDxa: number;
+  children: Paragraph[];
+  rowSpan?: number;
+  columnSpan?: number;
+  shading?: typeof HEADER_SHADING | typeof GROUP_SHADING;
+  padV?: number;
+  padH?: number;
+  vAlign?: 'top' | 'center' | 'bottom';
+}): TableCell {
+  const padV = options.padV ?? 55;
+  const padH = options.padH ?? 70;
+  return new TableCell({
+    width: { size: options.widthDxa, type: WidthType.DXA },
+    rowSpan: options.rowSpan,
+    columnSpan: options.columnSpan,
+    shading: options.shading,
+    verticalAlign: options.vAlign ?? 'center',
+    margins: { top: padV, bottom: padV, left: padH, right: padH },
+    children: options.children,
+  });
+}
