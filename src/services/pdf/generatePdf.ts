@@ -273,7 +273,7 @@ function renderAirMinum(doc: PdfWithAutoTable, data: AirMinumFormData, kopDataUr
         dateCell,
         formatResultWithUnit(data.totalColiform, 'CFU/ml'),
         formatResultWithUnit(data.escherichiaColi, 'CFU/ml'),
-        data.bakuMutu,
+        formatResultWithUnit(data.bakuMutu, 'CFU/ml'),
       ],
     ],
     willDrawPage: (hookData) => {

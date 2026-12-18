@@ -189,7 +189,9 @@ function buildAirMinumChildren(data: AirMinumFormData): (Paragraph | Table)[] {
           makeCell({
             widthDxa: colW[4],
             padV: 110,
-            children: multilineParagraphs(data.bakuMutu, { sizePt: 10 }),
+            children: multilineParagraphs(formatResultWithUnit(data.bakuMutu, 'CFU/ml'), {
+              sizePt: 10,
+            }),
           }),
         ],
       }),

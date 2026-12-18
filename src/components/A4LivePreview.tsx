@@ -301,7 +301,9 @@ export function A4LivePreview({ payload }: A4LivePreviewProps) {
                         <td className="border border-black p-2.5">
                           {formatResultWithUnit(payload.data.escherichiaColi, 'CFU/ml')}
                         </td>
-                        <td className="border border-black p-2.5">{payload.data.bakuMutu}</td>
+                        <td className="border border-black p-2.5">
+                          {formatResultWithUnit(payload.data.bakuMutu, 'CFU/ml')}
+                        </td>
                       </tr>
                     </tbody>
                   </table>

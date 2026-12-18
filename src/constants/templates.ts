@@ -342,7 +342,7 @@ export function createDefaultAirMinum(): AirMinumFormData {
     diperiksaJam: '',
     totalColiform: '',
     escherichiaColi: '',
-    bakuMutu: '0',
+    bakuMutu: '0 CFU/ml',
   };
 }
 

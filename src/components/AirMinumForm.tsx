@@ -204,7 +204,13 @@ export function AirMinumForm({ form, officerHistory, onRemoveOfficer }: AirMinum
               <label className="lhu-label">Baku mutu</label>
               <input
                 type="text"
-                {...register('bakuMutu')}
+                placeholder="0 CFU/ml"
+                {...register('bakuMutu', {
+                  onBlur: (e) =>
+                    setValue('bakuMutu', formatResultWithUnit(e.target.value, 'CFU/ml'), {
+                      shouldValidate: true,
+                    }),
+                })}
                 className={`lhu-input ${errors.bakuMutu ? 'is-error' : ''}`}
               />
               {errors.bakuMutu && <p className="lhu-error">{errors.bakuMutu.message}</p>}
