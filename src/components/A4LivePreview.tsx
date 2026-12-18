@@ -35,7 +35,7 @@ function SignatureBlockPreview({
   return (
     <div className={compact ? 'mt-3 flex justify-end' : 'mt-6 flex justify-end'}>
       <div
-        className={`w-[46%] text-left leading-[1.3] ${compact ? 'text-[9pt]' : 'text-[10pt] leading-[1.35]'}`}
+        className={`w-[46%] text-left leading-[1.3] ${compact ? 'text-[9.5pt]' : 'text-[10pt] leading-[1.35]'}`}
       >
         <div className="whitespace-pre">{dateLine}</div>
         <div className="-ml-[3pt]">{roleLine || '\u00A0'}</div>
@@ -207,13 +207,13 @@ export function A4LivePreview({ payload }: A4LivePreviewProps) {
               <div className="text-center">
                 <div
                   className={`font-bold underline decoration-1 underline-offset-2 ${
-                    isKimia ? 'text-[12pt]' : 'text-[13.5pt]'
+                    isKimia ? 'text-[12.5pt]' : 'text-[13.5pt]'
                   }`}
                 >
                   LAPORAN HASIL UJI (<span className="italic">TEST REPORT</span>)
                   {!isKimia && '*'}
                 </div>
-                <div className={`mt-0.5 whitespace-pre ${isKimia ? 'text-[10pt]' : 'text-[11pt]'}`}>
+                <div className={`mt-0.5 whitespace-pre ${isKimia ? 'text-[10.5pt]' : 'text-[11pt]'}`}>
                   {letterNumberText}
                 </div>
               </div>
@@ -349,7 +349,7 @@ export function A4LivePreview({ payload }: A4LivePreviewProps) {
               )}
 
               {payload.type === 'kimia_air' && (
-                <div className="mt-1.5 text-[8.5pt]">
+                <div className="mt-1.5 text-[9pt]">
                   <table className="w-full border-collapse leading-[1.18]">
                     <tbody>
                       <tr>
@@ -383,12 +383,12 @@ export function A4LivePreview({ payload }: A4LivePreviewProps) {
                   </table>
 
                   <div className="mt-1.5 text-center font-bold leading-[1.18]">
-                    <div className="text-[8.5pt]">{TEMPLATE_TEXT.kimiaAir.subtitleLine1}</div>
-                    <div className="text-[8pt]">{TEMPLATE_TEXT.kimiaAir.subtitleLine2}</div>
-                    <div className="text-[8pt]">{TEMPLATE_TEXT.kimiaAir.subtitleLine3}</div>
+                    <div className="text-[9pt]">{TEMPLATE_TEXT.kimiaAir.subtitleLine1}</div>
+                    <div className="text-[8.5pt]">{TEMPLATE_TEXT.kimiaAir.subtitleLine2}</div>
+                    <div className="text-[8.5pt]">{TEMPLATE_TEXT.kimiaAir.subtitleLine3}</div>
                   </div>
 
-                  <table className="mt-1 w-full border-collapse border border-black text-[7.4pt] leading-[1.12]">
+                  <table className="mt-1 w-full border-collapse border border-black text-[7.9pt] leading-[1.14]">
                     <thead>
                       <tr className="bg-[#f2f4f7] text-center font-bold">
                         <th className="w-[5%] border border-black px-1 py-0.5">No.</th>
@@ -413,7 +413,7 @@ export function A4LivePreview({ payload }: A4LivePreviewProps) {
                     </tbody>
                   </table>
 
-                  <div className="mt-1.5 text-[8.2pt] leading-[1.2]">
+                  <div className="mt-1.5 text-[8.7pt] leading-[1.2]">
                     <div>{TEMPLATE_TEXT.kimiaAir.noteId}</div>
                     <div>
                       <span className="font-bold">Kesimpulan : </span>
@@ -713,13 +713,13 @@ function FragmentGroupPreview({
           <td className="border border-black px-1.5 py-[1.5px]">{param.name}</td>
           <td className="border border-black px-1 py-[1.5px] text-center">{param.unit}</td>
           <td className="border border-black px-1 py-[1.5px] text-center">{param.maxLimit}</td>
-          <td className="border border-black px-1 py-[1.5px] text-center text-[6.8pt]">
+          <td className="border border-black px-1 py-[1.5px] text-center text-[7.3pt]">
             <MultilineText text={param.method} />
           </td>
           <td className="border border-black px-1 py-[1.5px] text-center">
             {normalizeDecimalComma(param.result)}
           </td>
-          <td className="border border-black px-1 py-[1.5px] text-[6.8pt]">{param.note}</td>
+          <td className="border border-black px-1 py-[1.5px] text-[7.3pt]">{param.note}</td>
         </tr>
       ))}
     </>

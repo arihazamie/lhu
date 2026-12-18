@@ -93,8 +93,8 @@ function drawTitleAndNumber(
     ? 'LAPORAN HASIL UJI (TEST REPORT)*'
     : 'LAPORAN HASIL UJI (TEST REPORT)';
 
-  const titlePt = compact ? 12 : 13.5;
-  const numPt = compact ? 10 : 11;
+  const titlePt = compact ? 12.5 : 13.5;
+  const numPt = compact ? 10.5 : 11;
 
   doc.setFont('times', 'bold');
   doc.setFontSize(titlePt);
@@ -335,17 +335,17 @@ function renderKimiaAir(doc: PdfWithAutoTable, data: KimiaAirFormData, kopDataUr
       },
       { label: 'Lokasi pengambilan', value: data.lokasiPengambilan },
     ],
-    8.5,
+    9,
     0.45,
   );
 
   doc.setFont('times', 'bold');
-  doc.setFontSize(8.5);
+  doc.setFontSize(9);
   doc.text(TEMPLATE_TEXT.kimiaAir.subtitleLine1, A4_W / 2, y + 1, { align: 'center' });
-  doc.setFontSize(7.8);
-  doc.text(TEMPLATE_TEXT.kimiaAir.subtitleLine2, A4_W / 2, y + 4.2, { align: 'center' });
-  doc.text(TEMPLATE_TEXT.kimiaAir.subtitleLine3, A4_W / 2, y + 7.4, { align: 'center' });
-  y += 9.5;
+  doc.setFontSize(8.3);
+  doc.text(TEMPLATE_TEXT.kimiaAir.subtitleLine2, A4_W / 2, y + 4.4, { align: 'center' });
+  doc.text(TEMPLATE_TEXT.kimiaAir.subtitleLine3, A4_W / 2, y + 7.8, { align: 'center' });
+  y += 10;
 
   const bodyRows: RowInput[] = [];
   for (const group of data.groups) {
@@ -369,9 +369,9 @@ function renderKimiaAir(doc: PdfWithAutoTable, data: KimiaAirFormData, kopDataUr
         { content: param.name, styles: { halign: 'left' } },
         param.unit,
         param.maxLimit,
-        { content: param.method, styles: { fontSize: 6.7 } },
+        { content: param.method, styles: { fontSize: 7.2 } },
         normalizeDecimalComma(param.result),
-        { content: param.note, styles: { halign: 'left', fontSize: 6.7 } },
+        { content: param.note, styles: { halign: 'left', fontSize: 7.2 } },
       ]);
     });
   }
@@ -384,7 +384,7 @@ function renderKimiaAir(doc: PdfWithAutoTable, data: KimiaAirFormData, kopDataUr
     rowPageBreak: 'avoid',
     styles: {
       font: 'times',
-      fontSize: 7.3,
+      fontSize: 7.8,
       textColor: [0, 0, 0],
       lineColor: [0, 0, 0],
       lineWidth: 0.2,
@@ -396,7 +396,7 @@ function renderKimiaAir(doc: PdfWithAutoTable, data: KimiaAirFormData, kopDataUr
       fillColor: [242, 244, 247],
       textColor: [0, 0, 0],
       fontStyle: 'bold',
-      fontSize: 7.4,
+      fontSize: 7.9,
     },
     columnStyles: {
       0: { cellWidth: 8 },
@@ -430,20 +430,20 @@ function renderKimiaAir(doc: PdfWithAutoTable, data: KimiaAirFormData, kopDataUr
   y = ensureSpaceOrAddPage(doc, y, 12, topY, kopDataUrl);
 
   doc.setFont('times', 'normal');
-  doc.setFontSize(8.2);
+  doc.setFontSize(8.7);
   doc.text(TEMPLATE_TEXT.kimiaAir.noteId, marginL, y);
 
   doc.setFont('times', 'bold');
   const labelKesimpulan = 'Kesimpulan : ';
-  doc.text(labelKesimpulan, marginL, y + 3.8);
+  doc.text(labelKesimpulan, marginL, y + 4);
   const labelW = doc.getTextWidth(labelKesimpulan);
 
   doc.setFont('times', 'normal');
   const conclLines = doc.splitTextToSize(data.kesimpulan, contentW - labelW);
-  doc.text(conclLines, marginL + labelW, y + 3.8);
-  const afterConclY = y + 3.8 + conclLines.length * 3.5 + 4;
+  doc.text(conclLines, marginL + labelW, y + 4);
+  const afterConclY = y + 4 + conclLines.length * 3.7 + 4;
 
-  drawSignatureBlock(doc, afterConclY, data.signature, marginL, marginR, topY, kopDataUrl, 9, true);
+  drawSignatureBlock(doc, afterConclY, data.signature, marginL, marginR, topY, kopDataUrl, 9.5, true);
 }
 
 function renderMakanan(doc: PdfWithAutoTable, data: MakananFormData, kopDataUrl: string): void {

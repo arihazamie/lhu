@@ -180,8 +180,8 @@ export function createReportTitleParagraphs(
   withAsterisk: boolean,
   compact = false,
 ): Paragraph[] {
-  const titlePt = compact ? 12 : 13.5;
-  const numPt = compact ? 10 : 11;
+  const titlePt = compact ? 12.5 : 13.5;
+  const numPt = compact ? 10.5 : 11;
   return [
     new Paragraph({
       alignment: AlignmentType.CENTER,
