@@ -356,7 +356,6 @@ export function createDefaultKimiaAir(): KimiaAirFormData {
     petugas: '',
     diambilDiterimaTanggalIso: getTodayIso(),
     lokasiPengambilan: '',
-    ambientTempC: '',
     groups: createDefaultChemicalGroups(),
     kesimpulan: TEMPLATE_TEXT.kimiaAir.defaultConclusionPass,
     kesimpulanManualOverride: false,

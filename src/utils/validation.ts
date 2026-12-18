@@ -87,7 +87,6 @@ export const kimiaAirSchema = z.object({
   petugas: z.string().trim().min(1, 'Nama petugas wajib diisi'),
   diambilDiterimaTanggalIso: z.string().trim().min(1, 'Tanggal diambil/diterima wajib diisi'),
   lokasiPengambilan: z.string().trim().min(1, 'Lokasi pengambilan wajib diisi'),
-  ambientTempC: z.string(),
   groups: z
     .array(chemicalGroupSchema)
     .refine(

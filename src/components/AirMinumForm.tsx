@@ -6,12 +6,15 @@ import {
   SignatureSection,
   WILKER_DATALIST_ID,
 } from './CommonFieldsSection';
+import { OfficerNameInput } from './OfficerNameInput';
 
 interface AirMinumFormProps {
   form: UseFormReturn<AirMinumFormData>;
+  officerHistory: string[];
+  onRemoveOfficer: (name: string) => void;
 }
 
-export function AirMinumForm({ form }: AirMinumFormProps) {
+export function AirMinumForm({ form, officerHistory, onRemoveOfficer }: AirMinumFormProps) {
   const {
     register,
     watch,
@@ -51,16 +54,16 @@ export function AirMinumForm({ form }: AirMinumFormProps) {
             {errors.berasalDari && <p className="lhu-error">{errors.berasalDari.message}</p>}
           </div>
 
-          <div>
-            <label className="lhu-label">Diambil / dikirim oleh</label>
-            <input
-              type="text"
-              placeholder="Setiana, S.K.M"
-              {...register('petugas')}
-              className={`lhu-input ${errors.petugas ? 'is-error' : ''}`}
-            />
-            {errors.petugas && <p className="lhu-error">{errors.petugas.message}</p>}
-          </div>
+          <OfficerNameInput
+            label="Diambil / dikirim oleh"
+            placeholder="Setiana, S.K.M"
+            value={watch('petugas')}
+            registration={register('petugas')}
+            suggestions={officerHistory}
+            onSelect={(name) => setValue('petugas', name, { shouldValidate: true, shouldDirty: true })}
+            onRemoveSuggestion={onRemoveOfficer}
+            error={errors.petugas?.message}
+          />
 
           <div>
             <label className="lhu-label">Diterima tanggal</label>

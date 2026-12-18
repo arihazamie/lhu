@@ -78,7 +78,6 @@ export interface KimiaAirFormData extends BaseReportFields {
   petugas: string;
   diambilDiterimaTanggalIso: string;
   lokasiPengambilan: string;
-  ambientTempC: string;
   groups: ChemicalGroup[];
   kesimpulan: string;
   kesimpulanManualOverride: boolean;

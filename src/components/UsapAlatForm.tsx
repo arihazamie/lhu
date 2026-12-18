@@ -7,12 +7,15 @@ import {
   SignatureSection,
   WILKER_DATALIST_ID,
 } from './CommonFieldsSection';
+import { OfficerNameInput } from './OfficerNameInput';
 
 interface UsapAlatFormProps {
   form: UseFormReturn<UsapAlatFormData>;
+  officerHistory: string[];
+  onRemoveOfficer: (name: string) => void;
 }
 
-export function UsapAlatForm({ form }: UsapAlatFormProps) {
+export function UsapAlatForm({ form, officerHistory, onRemoveOfficer }: UsapAlatFormProps) {
   const {
     register,
     watch,
@@ -51,16 +54,16 @@ export function UsapAlatForm({ form }: UsapAlatFormProps) {
             {errors.berasalDari && <p className="lhu-error">{errors.berasalDari.message}</p>}
           </div>
 
-          <div>
-            <label className="lhu-label">Petugas</label>
-            <input
-              type="text"
-              placeholder="Nur Ashri M., SKM"
-              {...register('petugas')}
-              className={`lhu-input ${errors.petugas ? 'is-error' : ''}`}
-            />
-            {errors.petugas && <p className="lhu-error">{errors.petugas.message}</p>}
-          </div>
+          <OfficerNameInput
+            label="Petugas"
+            placeholder="Nur Ashri M., SKM"
+            value={watch('petugas')}
+            registration={register('petugas')}
+            suggestions={officerHistory}
+            onSelect={(name) => setValue('petugas', name, { shouldValidate: true, shouldDirty: true })}
+            onRemoveSuggestion={onRemoveOfficer}
+            error={errors.petugas?.message}
+          />
 
           <div>
             <label className="lhu-label">Diterima tanggal</label>

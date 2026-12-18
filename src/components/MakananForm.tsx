@@ -6,12 +6,15 @@ import {
   SignatureSection,
   WILKER_DATALIST_ID,
 } from './CommonFieldsSection';
+import { OfficerNameInput } from './OfficerNameInput';
 
 interface MakananFormProps {
   form: UseFormReturn<MakananFormData>;
+  officerHistory: string[];
+  onRemoveOfficer: (name: string) => void;
 }
 
-export function MakananForm({ form }: MakananFormProps) {
+export function MakananForm({ form, officerHistory, onRemoveOfficer }: MakananFormProps) {
   const {
     register,
     watch,
@@ -51,16 +54,16 @@ export function MakananForm({ form }: MakananFormProps) {
             {errors.berasalDari && <p className="lhu-error">{errors.berasalDari.message}</p>}
           </div>
 
-          <div>
-            <label className="lhu-label">Petugas</label>
-            <input
-              type="text"
-              placeholder="Nur Ashri Ma’unah, SKM, MKM"
-              {...register('petugas')}
-              className={`lhu-input ${errors.petugas ? 'is-error' : ''}`}
-            />
-            {errors.petugas && <p className="lhu-error">{errors.petugas.message}</p>}
-          </div>
+          <OfficerNameInput
+            label="Petugas"
+            placeholder="Nur Ashri Ma’unah, SKM, MKM"
+            value={watch('petugas')}
+            registration={register('petugas')}
+            suggestions={officerHistory}
+            onSelect={(name) => setValue('petugas', name, { shouldValidate: true, shouldDirty: true })}
+            onRemoveSuggestion={onRemoveOfficer}
+            error={errors.petugas?.message}
+          />
 
           <div>
             <label className="lhu-label">Diterima tanggal</label>

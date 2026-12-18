@@ -1,6 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
-import { FolderPlus, Plus, RotateCcw, X } from 'lucide-react';
+import { ChevronDown, Trash2 } from 'lucide-react';
 import { createDefaultChemicalGroups } from '../constants/templates';
 import type { ChemicalGroup, ChemicalParameter, KimiaAirFormData } from '../types/lhu';
 import {
@@ -13,16 +13,28 @@ import {
   SignatureSection,
   WILKER_DATALIST_ID,
 } from './CommonFieldsSection';
+import { OfficerNameInput } from './OfficerNameInput';
 
 interface KimiaAirFormProps {
   form: UseFormReturn<KimiaAirFormData>;
+  officerHistory: string[];
+  onRemoveOfficer: (name: string) => void;
 }
 
 function makeUid(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
-export function KimiaAirForm({ form }: KimiaAirFormProps) {
+function formatLimitHint(param: ChemicalParameter): string {
+  const limit = param.maxLimit.trim();
+  const unit = param.unit.trim();
+  const showUnit = unit && unit !== '-' && unit !== '--' && !limit.includes(unit);
+  if (limit && showUnit) return `${limit} ${unit}`;
+  if (limit) return limit;
+  return showUnit ? unit : '';
+}
+
+export function KimiaAirForm({ form, officerHistory, onRemoveOfficer }: KimiaAirFormProps) {
   const {
     register,
     watch,
@@ -31,10 +43,15 @@ export function KimiaAirForm({ form }: KimiaAirFormProps) {
   } = form;
 
   const groups = watch('groups');
-  const ambientTempC = watch('ambientTempC');
   const kesimpulanManualOverride = watch('kesimpulanManualOverride');
 
-  const autoConclusion = buildAutoConclusion(groups, ambientTempC);
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
+    const firstId = groups[0]?.id;
+    return firstId ? { [firstId]: true } : {};
+  });
+  const [editingGroups, setEditingGroups] = useState<Record<string, boolean>>({});
+
+  const autoConclusion = buildAutoConclusion(groups);
 
   useEffect(() => {
     if (!kesimpulanManualOverride) {
@@ -46,9 +63,18 @@ export function KimiaAirForm({ form }: KimiaAirFormProps) {
     setValue('groups', next, { shouldValidate: true, shouldDirty: true });
   };
 
+  const toggleGroup = (groupId: string) => {
+    setOpenGroups((prev) => ({ ...prev, [groupId]: !prev[groupId] }));
+  };
+
+  const toggleEditGroup = (groupId: string) => {
+    setEditingGroups((prev) => ({ ...prev, [groupId]: !prev[groupId] }));
+  };
+
   const handleAddGroup = () => {
+    const groupId = makeUid('grp');
     const newGroup: ChemicalGroup = {
-      id: makeUid('grp'),
+      id: groupId,
       title: 'Grup baru',
       parameters: [
         {
@@ -63,6 +89,8 @@ export function KimiaAirForm({ form }: KimiaAirFormProps) {
       ],
     };
     updateGroups([...groups, newGroup]);
+    setOpenGroups((prev) => ({ ...prev, [groupId]: true }));
+    setEditingGroups((prev) => ({ ...prev, [groupId]: true }));
   };
 
   const handleRenameGroup = (groupIdx: number, title: string) => {
@@ -76,6 +104,9 @@ export function KimiaAirForm({ form }: KimiaAirFormProps) {
   };
 
   const handleAddParameter = (groupIdx: number) => {
+    const targetGroup = groups[groupIdx];
+    if (!targetGroup) return;
+
     const newParam: ChemicalParameter = {
       id: makeUid('param'),
       name: '',
@@ -89,6 +120,8 @@ export function KimiaAirForm({ form }: KimiaAirFormProps) {
       i === groupIdx ? { ...g, parameters: [...g.parameters, newParam] } : g,
     );
     updateGroups(next);
+    setOpenGroups((prev) => ({ ...prev, [targetGroup.id]: true }));
+    setEditingGroups((prev) => ({ ...prev, [targetGroup.id]: true }));
   };
 
   const handleUpdateParameter = (
@@ -117,8 +150,11 @@ export function KimiaAirForm({ form }: KimiaAirFormProps) {
   };
 
   const handleResetParameters = () => {
-    updateGroups(createDefaultChemicalGroups());
+    const defaults = createDefaultChemicalGroups();
+    updateGroups(defaults);
     setValue('kesimpulanManualOverride', false);
+    setOpenGroups(defaults[0] ? { [defaults[0].id]: true } : {});
+    setEditingGroups({});
   };
 
   const totalParamCount = groups.reduce((acc, g) => acc + g.parameters.length, 0);
@@ -153,16 +189,16 @@ export function KimiaAirForm({ form }: KimiaAirFormProps) {
             {errors.berasalDari && <p className="lhu-error">{errors.berasalDari.message}</p>}
           </div>
 
-          <div>
-            <label className="lhu-label">Petugas</label>
-            <input
-              type="text"
-              placeholder="M. Amnurokhim M., SKM"
-              {...register('petugas')}
-              className={`lhu-input ${errors.petugas ? 'is-error' : ''}`}
-            />
-            {errors.petugas && <p className="lhu-error">{errors.petugas.message}</p>}
-          </div>
+          <OfficerNameInput
+            label="Petugas"
+            placeholder="M. Amnurokhim M., SKM"
+            value={watch('petugas')}
+            registration={register('petugas')}
+            suggestions={officerHistory}
+            onSelect={(name) => setValue('petugas', name, { shouldValidate: true, shouldDirty: true })}
+            onRemoveSuggestion={onRemoveOfficer}
+            error={errors.petugas?.message}
+          />
 
           <div>
             <label className="lhu-label">Diambil / diterima tanggal</label>
@@ -176,7 +212,7 @@ export function KimiaAirForm({ form }: KimiaAirFormProps) {
             )}
           </div>
 
-          <div>
+          <div className="sm:col-span-2">
             <label className="lhu-label">Lokasi pengambilan</label>
             <input
               type="text"
@@ -188,22 +224,6 @@ export function KimiaAirForm({ form }: KimiaAirFormProps) {
               <p className="lhu-error">{errors.lokasiPengambilan.message}</p>
             )}
           </div>
-
-          <div>
-            <label
-              className="lhu-label"
-              title="Opsional: pembanding otomatis untuk parameter Suhu (±3,0 °C)"
-            >
-              Suhu udara (°C) <em>(pembanding)</em>
-            </label>
-            <input
-              type="text"
-              inputMode="decimal"
-              placeholder="28"
-              {...register('ambientTempC')}
-              className="lhu-input"
-            />
-          </div>
         </div>
       </fieldset>
 
@@ -213,27 +233,24 @@ export function KimiaAirForm({ form }: KimiaAirFormProps) {
             Parameter pengujian{' '}
             <span className="font-normal text-[var(--mute)]">({totalParamCount})</span>
           </span>
+          <span className="flex items-center gap-3 text-[12.5px] font-semibold">
+            <button
+              type="button"
+              onClick={handleAddGroup}
+              className="border-0 bg-transparent p-0 text-[var(--brand)] hover:underline cursor-pointer"
+            >
+              + Grup
+            </button>
+            <button
+              type="button"
+              onClick={handleResetParameters}
+              className="border-0 bg-transparent p-0 font-medium text-[var(--mute)] hover:text-[var(--ink)] cursor-pointer"
+              title="Kembalikan ke 2 grup / 14 parameter default Permenkes"
+            >
+              Reset default
+            </button>
+          </span>
         </legend>
-
-        <div className="mb-3.5 flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={handleAddGroup}
-            className="lhu-btn lhu-btn-soft py-1.5 text-[12.5px]"
-          >
-            <FolderPlus className="h-3.5 w-3.5" />
-            Tambah grup
-          </button>
-          <button
-            type="button"
-            onClick={handleResetParameters}
-            className="lhu-btn py-1.5 text-[12.5px]"
-            title="Kembalikan ke 2 grup / 14 parameter default Permenkes"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            Kembalikan default
-          </button>
-        </div>
 
         {typeof errors.groups?.message === 'string' && (
           <p className="mb-3 rounded-lg bg-[var(--bad-bg)] px-3 py-2 text-xs text-[var(--bad-ink)]">
@@ -241,217 +258,322 @@ export function KimiaAirForm({ form }: KimiaAirFormProps) {
           </p>
         )}
 
-        <div className="space-y-3.5">
-          {groups.map((group, groupIdx) => (
-            <div
-              key={group.id}
-              className="overflow-hidden rounded-[10px] border border-[var(--line)] bg-[var(--panel)]"
-            >
-              <div className="flex items-center gap-2 border-b border-[var(--line)] bg-[var(--bg)] px-2.5 py-1.5">
-                <input
-                  type="text"
-                  aria-label="Nama grup"
-                  value={group.title}
-                  onChange={(e) => handleRenameGroup(groupIdx, e.target.value)}
-                  placeholder="Nama grup parameter"
-                  className="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-2 py-1 text-[13.5px] font-semibold text-[var(--ink)] outline-none hover:border-[var(--line)] focus:border-[var(--brand)] focus:bg-[var(--field)]"
-                />
+        <div className="space-y-2.5">
+          {groups.map((group, groupIdx) => {
+            const groupErrors = errors.groups?.[groupIdx];
+            const hasAnyGroupError = Boolean(
+              groupErrors?.title ||
+                (Array.isArray(groupErrors?.parameters) &&
+                  groupErrors.parameters.some((p) => p?.name || p?.result)),
+            );
+            const hasNameError = Boolean(
+              groupErrors?.title ||
+                (Array.isArray(groupErrors?.parameters) &&
+                  groupErrors.parameters.some((p) => p?.name)),
+            );
+
+            const isOpen = Boolean(openGroups[group.id] || hasAnyGroupError);
+            const isEditing = Boolean(editingGroups[group.id] || hasNameError);
+
+            const filledCount = group.parameters.filter((p) => p.result.trim().length > 0).length;
+            const failedCount = group.parameters.filter(
+              (p) => evaluateChemicalParameter(p) === 'fail',
+            ).length;
+
+            return (
+              <div
+                key={group.id}
+                className="overflow-hidden rounded-[10px] border border-[var(--line)] bg-[var(--panel)]"
+              >
                 <button
                   type="button"
-                  onClick={() => handleAddParameter(groupIdx)}
-                  className="lhu-btn lhu-btn-soft shrink-0 px-2.5 py-1 text-[12px]"
+                  onClick={() => toggleGroup(group.id)}
+                  aria-expanded={isOpen}
+                  className="flex w-full items-center justify-between gap-3 bg-[var(--bg)] px-3.5 py-2.5 text-left transition hover:bg-[var(--bg)]/80 cursor-pointer"
                 >
-                  <Plus className="h-3.5 w-3.5" />
-                  Parameter
+                  <div className="min-w-0 flex-1">
+                    <span className="text-[14px] font-semibold text-[var(--ink)]">
+                      {group.title || 'Grup tanpa nama'}
+                    </span>
+                    <span className="ml-2 text-[12px] text-[var(--mute)]">
+                      {filledCount}/{group.parameters.length} terisi
+                    </span>
+                    {failedCount > 0 && (
+                      <span className="ml-2 text-[12px] font-semibold text-[var(--bad-ink)]">
+                        · {failedCount} melebihi
+                      </span>
+                    )}
+                  </div>
+                  <ChevronDown
+                    className={`h-4 w-4 shrink-0 text-[var(--mute)] transition-transform duration-150 ${
+                      isOpen ? 'rotate-180' : ''
+                    }`}
+                  />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => handleDeleteGroup(groupIdx)}
-                  aria-label="Hapus grup"
-                  title="Hapus grup ini"
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--mute)] transition hover:bg-[var(--bad-bg)] hover:text-[var(--bad-ink)] cursor-pointer"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
 
-              <div className="divide-y divide-[var(--line)]">
-                {group.parameters.length === 0 ? (
-                  <p className="px-3 py-4 text-center text-xs text-[var(--mute)]">
-                    Belum ada parameter. Klik &ldquo;+ Parameter&rdquo; atau hapus grup ini.
-                  </p>
-                ) : (
-                  group.parameters.map((param, paramIdx) => {
-                    const state = evaluateChemicalParameter(param, ambientTempC);
-                    const paramErr = errors.groups?.[groupIdx]?.parameters?.[paramIdx];
+                {isOpen && (
+                  <div className="border-t border-[var(--line)] p-3.5">
+                    {!isEditing ? (
+                      <>
+                        {group.parameters.length === 0 ? (
+                          <p className="py-2 text-xs text-[var(--mute)]">
+                            Belum ada parameter di grup ini.
+                          </p>
+                        ) : (
+                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            {group.parameters.map((param, paramIdx) => {
+                              const state = evaluateChemicalParameter(param);
+                              const paramErr = groupErrors?.parameters?.[paramIdx];
+                              const hint = formatLimitHint(param);
 
-                    return (
-                      <div key={param.id} className="space-y-2.5 p-3">
+                              return (
+                                <div key={param.id}>
+                                  <div className="mb-1 flex items-baseline justify-between gap-1.5">
+                                    <label className="truncate text-[12.5px] font-medium text-[var(--ink)]">
+                                      {paramIdx + 1}. {param.name || 'Parameter baru'}
+                                    </label>
+                                    {state !== 'neutral' && (
+                                      <span
+                                        className={`shrink-0 text-[11px] font-semibold ${
+                                          state === 'pass'
+                                            ? 'text-[var(--ok-ink)]'
+                                            : 'text-[var(--bad-ink)]'
+                                        }`}
+                                      >
+                                        {state === 'pass' ? 'Sesuai' : 'Melebihi'}
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  {param.inputType === 'select_bau' ? (
+                                    <select
+                                      value={param.result}
+                                      onChange={(e) =>
+                                        handleUpdateParameter(groupIdx, paramIdx, {
+                                          result: e.target.value,
+                                        })
+                                      }
+                                      className="lhu-input lhu-input-sm"
+                                    >
+                                      <option value="Tidak berbau">Tidak berbau</option>
+                                      <option value="Berbau">Berbau</option>
+                                    </select>
+                                  ) : param.inputType === 'select_rasa' ? (
+                                    <select
+                                      value={param.result}
+                                      onChange={(e) =>
+                                        handleUpdateParameter(groupIdx, paramIdx, {
+                                          result: e.target.value,
+                                        })
+                                      }
+                                      className="lhu-input lhu-input-sm"
+                                    >
+                                      <option value="Tidak berasa">Tidak berasa</option>
+                                      <option value="Berasa">Berasa</option>
+                                    </select>
+                                  ) : (
+                                    <input
+                                      type="text"
+                                      value={param.result}
+                                      onChange={(e) =>
+                                        handleUpdateParameter(groupIdx, paramIdx, {
+                                          result: e.target.value,
+                                        })
+                                      }
+                                      onBlur={(e) =>
+                                        handleUpdateParameter(groupIdx, paramIdx, {
+                                          result: normalizeDecimalComma(e.target.value),
+                                        })
+                                      }
+                                      placeholder={hint ? `Maks. ${hint}` : 'Isi hasil'}
+                                      className={`lhu-input lhu-input-sm ${
+                                        paramErr?.result || state === 'fail' ? 'is-error' : ''
+                                      }`}
+                                    />
+                                  )}
+
+                                  {hint && !paramErr?.result && (
+                                    <p className="mt-1 text-[11px] text-[var(--mute)]">
+                                      Baku mutu: {hint}
+                                    </p>
+                                  )}
+                                  {paramErr?.result?.message && (
+                                    <p className="lhu-error">{paramErr.result.message}</p>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        <div className="mt-3.5 flex items-center justify-between border-t border-[var(--line)] pt-2.5 text-[12px]">
+                          <button
+                            type="button"
+                            onClick={() => handleAddParameter(groupIdx)}
+                            className="border-0 bg-transparent p-0 font-semibold text-[var(--brand)] hover:underline cursor-pointer"
+                          >
+                            + Tambah parameter
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => toggleEditGroup(group.id)}
+                            className="border-0 bg-transparent p-0 font-medium text-[var(--mute)] hover:text-[var(--ink)] cursor-pointer"
+                          >
+                            Edit daftar parameter
+                          </button>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="space-y-3">
                         <div className="flex items-end gap-2">
-                          <span className="w-5 shrink-0 pb-2 text-[12.5px] font-medium text-[var(--mute)]">
-                            {paramIdx + 1}.
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <label className="lhu-label">Parameter</label>
+                          <div className="flex-1">
+                            <label className="lhu-label">Nama grup</label>
                             <input
                               type="text"
-                              value={param.name}
-                              onChange={(e) =>
-                                handleUpdateParameter(groupIdx, paramIdx, {
-                                  name: e.target.value,
-                                })
-                              }
-                              placeholder="Nama parameter"
-                              className={`lhu-input lhu-input-sm ${paramErr?.name ? 'is-error' : ''}`}
+                              value={group.title}
+                              onChange={(e) => handleRenameGroup(groupIdx, e.target.value)}
+                              placeholder="Nama grup"
+                              className="lhu-input lhu-input-sm"
                             />
-                            {paramErr?.name?.message && (
-                              <p className="lhu-error">{paramErr.name.message}</p>
-                            )}
                           </div>
                           <button
                             type="button"
-                            onClick={() => handleDeleteParameter(groupIdx, paramIdx)}
-                            aria-label="Hapus parameter"
-                            title="Hapus parameter"
-                            className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-lg text-[var(--mute)] transition hover:bg-[var(--bad-bg)] hover:text-[var(--bad-ink)] cursor-pointer"
+                            onClick={() => handleDeleteGroup(groupIdx)}
+                            className="lhu-btn py-1.5 text-[12px] text-[var(--bad-ink)]"
+                            title="Hapus grup ini"
                           >
-                            <X className="h-4 w-4" />
+                            <Trash2 className="h-3.5 w-3.5" />
+                            Hapus grup
                           </button>
                         </div>
 
-                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                          <div>
-                            <label className="lhu-label">Satuan</label>
-                            <input
-                              type="text"
-                              value={param.unit}
-                              onChange={(e) =>
-                                handleUpdateParameter(groupIdx, paramIdx, {
-                                  unit: e.target.value,
-                                })
-                              }
-                              className="lhu-input lhu-input-sm"
-                            />
-                          </div>
+                        <div className="divide-y divide-[var(--line)] rounded-lg border border-[var(--line)] bg-[var(--bg)]/50">
+                          {group.parameters.map((param, paramIdx) => {
+                            const paramErr = groupErrors?.parameters?.[paramIdx];
+                            return (
+                              <div key={param.id} className="space-y-2 p-2.5">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-[12px] font-semibold text-[var(--mute)]">
+                                    Parameter #{paramIdx + 1}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteParameter(groupIdx, paramIdx)}
+                                    className="border-0 bg-transparent p-0 text-[12px] font-medium text-[var(--bad-ink)] hover:underline cursor-pointer"
+                                  >
+                                    Hapus
+                                  </button>
+                                </div>
 
-                          <div>
-                            <label className="lhu-label">Kadar maks.</label>
-                            <input
-                              type="text"
-                              value={param.maxLimit}
-                              onChange={(e) =>
-                                handleUpdateParameter(groupIdx, paramIdx, {
-                                  maxLimit: e.target.value,
-                                })
-                              }
-                              className="lhu-input lhu-input-sm"
-                            />
-                          </div>
+                                <div>
+                                  <label className="lhu-label">Nama parameter</label>
+                                  <input
+                                    type="text"
+                                    value={param.name}
+                                    onChange={(e) =>
+                                      handleUpdateParameter(groupIdx, paramIdx, {
+                                        name: e.target.value,
+                                      })
+                                    }
+                                    placeholder="Nama parameter"
+                                    className={`lhu-input lhu-input-sm ${
+                                      paramErr?.name ? 'is-error' : ''
+                                    }`}
+                                  />
+                                  {paramErr?.name?.message && (
+                                    <p className="lhu-error">{paramErr.name.message}</p>
+                                  )}
+                                </div>
 
-                          <div>
-                            <div className="mb-[5px] flex items-center justify-between gap-1">
-                              <label className="text-[12.5px] font-medium text-[var(--mute)]">
-                                Hasil uji
-                              </label>
-                              {state !== 'neutral' && (
-                                <span className={`lhu-badge ${state === 'pass' ? 'ok' : 'bad'}`}>
-                                  {state === 'pass' ? 'Sesuai' : 'Melebihi'}
-                                </span>
-                              )}
-                            </div>
+                                <div className="grid grid-cols-2 gap-2">
+                                  <div>
+                                    <label className="lhu-label">Satuan</label>
+                                    <input
+                                      type="text"
+                                      value={param.unit}
+                                      onChange={(e) =>
+                                        handleUpdateParameter(groupIdx, paramIdx, {
+                                          unit: e.target.value,
+                                        })
+                                      }
+                                      className="lhu-input lhu-input-sm"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="lhu-label">Kadar maks.</label>
+                                    <input
+                                      type="text"
+                                      value={param.maxLimit}
+                                      onChange={(e) =>
+                                        handleUpdateParameter(groupIdx, paramIdx, {
+                                          maxLimit: e.target.value,
+                                        })
+                                      }
+                                      className="lhu-input lhu-input-sm"
+                                    />
+                                  </div>
+                                </div>
 
-                            {param.inputType === 'select_bau' ? (
-                              <select
-                                value={param.result}
-                                onChange={(e) =>
-                                  handleUpdateParameter(groupIdx, paramIdx, {
-                                    result: e.target.value,
-                                  })
-                                }
-                                className="lhu-input lhu-input-sm"
-                              >
-                                <option value="Tidak berbau">Tidak berbau</option>
-                                <option value="Berbau">Berbau</option>
-                              </select>
-                            ) : param.inputType === 'select_rasa' ? (
-                              <select
-                                value={param.result}
-                                onChange={(e) =>
-                                  handleUpdateParameter(groupIdx, paramIdx, {
-                                    result: e.target.value,
-                                  })
-                                }
-                                className="lhu-input lhu-input-sm"
-                              >
-                                <option value="Tidak berasa">Tidak berasa</option>
-                                <option value="Berasa">Berasa</option>
-                              </select>
-                            ) : (
-                              <input
-                                type="text"
-                                value={param.result}
-                                onChange={(e) =>
-                                  handleUpdateParameter(groupIdx, paramIdx, {
-                                    result: e.target.value,
-                                  })
-                                }
-                                onBlur={(e) =>
-                                  handleUpdateParameter(groupIdx, paramIdx, {
-                                    result: normalizeDecimalComma(e.target.value),
-                                  })
-                                }
-                                placeholder="Isi hasil"
-                                className={`lhu-input lhu-input-sm ${
-                                  paramErr?.result || state === 'fail' ? 'is-error' : ''
-                                }`}
-                              />
-                            )}
-                            {paramErr?.result?.message && (
-                              <p className="lhu-error">{paramErr.result.message}</p>
-                            )}
-                          </div>
+                                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                  <div>
+                                    <label className="lhu-label">Metode pengujian</label>
+                                    <input
+                                      type="text"
+                                      value={param.method.replace(/\n/g, ' / ')}
+                                      onChange={(e) =>
+                                        handleUpdateParameter(groupIdx, paramIdx, {
+                                          method: e.target.value.replace(/\s*\/\s*/g, '\n'),
+                                        })
+                                      }
+                                      placeholder="SNI-06-6989.11-2004"
+                                      className="lhu-input lhu-input-sm"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="lhu-label">
+                                      Keterangan <em>(opsional)</em>
+                                    </label>
+                                    <input
+                                      type="text"
+                                      value={param.note}
+                                      onChange={(e) =>
+                                        handleUpdateParameter(groupIdx, paramIdx, {
+                                          note: e.target.value,
+                                        })
+                                      }
+                                      placeholder="Opsional"
+                                      className="lhu-input lhu-input-sm"
+                                    />
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
                         </div>
 
-                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                          <div>
-                            <label className="lhu-label">Metode pengujian</label>
-                            <input
-                              type="text"
-                              value={param.method.replace(/\n/g, ' / ')}
-                              onChange={(e) =>
-                                handleUpdateParameter(groupIdx, paramIdx, {
-                                  method: e.target.value.replace(/\s*\/\s*/g, '\n'),
-                                })
-                              }
-                              placeholder="SNI-06-6989.11-2004"
-                              className="lhu-input lhu-input-sm"
-                            />
-                          </div>
-
-                          <div>
-                            <label className="lhu-label">
-                              Keterangan <em>(opsional)</em>
-                            </label>
-                            <input
-                              type="text"
-                              value={param.note}
-                              onChange={(e) =>
-                                handleUpdateParameter(groupIdx, paramIdx, {
-                                  note: e.target.value,
-                                })
-                              }
-                              placeholder="Opsional"
-                              className="lhu-input lhu-input-sm"
-                            />
-                          </div>
+                        <div className="flex items-center justify-between pt-1">
+                          <button
+                            type="button"
+                            onClick={() => handleAddParameter(groupIdx)}
+                            className="border-0 bg-transparent p-0 text-[12.5px] font-semibold text-[var(--brand)] hover:underline cursor-pointer"
+                          >
+                            + Tambah parameter
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => toggleEditGroup(group.id)}
+                            className="lhu-btn lhu-btn-primary py-1.5 text-[12.5px]"
+                          >
+                            Selesai
+                          </button>
                         </div>
                       </div>
-                    );
-                  })
+                    )}
+                  </div>
                 )}
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
         <div className="mt-4">
@@ -469,11 +591,11 @@ export function KimiaAirForm({ form }: KimiaAirFormProps) {
             </button>
           </div>
           <textarea
-            rows={3}
+            rows={2}
             {...register('kesimpulan', {
               onChange: () => setValue('kesimpulanManualOverride', true),
             })}
-            className={`lhu-input min-h-[72px] resize-y ${errors.kesimpulan ? 'is-error' : ''}`}
+            className={`lhu-input min-h-[64px] resize-y ${errors.kesimpulan ? 'is-error' : ''}`}
           />
           {errors.kesimpulan && <p className="lhu-error">{errors.kesimpulan.message}</p>}
         </div>

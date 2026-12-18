@@ -22,6 +22,11 @@ import {
   saveActiveTab,
   saveDraft,
 } from './utils/draftStorage';
+import {
+  loadOfficerHistory,
+  recordOfficerName,
+  removeOfficerName,
+} from './utils/inputHistory';
 import { buildSuggestedFilename } from './utils/formatters';
 import { saveBinaryFileWeb } from './utils/fileDownload';
 import {
@@ -58,6 +63,7 @@ export function App() {
   const [activeType, setActiveType] = useState<ReportType>(() => loadActiveTab('air_minum'));
   const [mobileView, setMobileView] = useState<'form' | 'preview'>('form');
   const [theme, setTheme] = useState<'light' | 'dark'>(resolveInitialTheme);
+  const [officerHistory, setOfficerHistory] = useState<string[]>(loadOfficerHistory);
   const [exporting, setExporting] = useState<'docx' | 'pdf' | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
@@ -119,7 +125,17 @@ export function App() {
       usapAlatForm.watch(() => schedule('usap_alat', () => usapAlatForm.getValues())),
     ];
 
+    const flushAllDrafts = () => {
+      saveDraft('air_minum', airMinumForm.getValues());
+      saveDraft('kimia_air', kimiaAirForm.getValues());
+      saveDraft('makanan', makananForm.getValues());
+      saveDraft('usap_alat', usapAlatForm.getValues());
+    };
+
+    window.addEventListener('beforeunload', flushAllDrafts);
+
     return () => {
+      window.removeEventListener('beforeunload', flushAllDrafts);
       subs.forEach((s) => s.unsubscribe());
       Object.values(timers).forEach((id) => {
         if (id !== undefined) window.clearTimeout(id);
@@ -183,6 +199,9 @@ export function App() {
       });
       return;
     }
+
+    // Persist officer name as soon as a valid export is initiated
+    setOfficerHistory((prev) => recordOfficerName(prev, validPayload.data.petugas));
 
     setExporting(format);
     try {
@@ -264,10 +283,34 @@ export function App() {
         >
           <WilkerDatalist />
           <form autoComplete="off" onSubmit={(e) => e.preventDefault()}>
-            {activeType === 'air_minum' && <AirMinumForm form={airMinumForm} />}
-            {activeType === 'kimia_air' && <KimiaAirForm form={kimiaAirForm} />}
-            {activeType === 'makanan' && <MakananForm form={makananForm} />}
-            {activeType === 'usap_alat' && <UsapAlatForm form={usapAlatForm} />}
+            {activeType === 'air_minum' && (
+              <AirMinumForm
+                form={airMinumForm}
+                officerHistory={officerHistory}
+                onRemoveOfficer={(name) => setOfficerHistory((prev) => removeOfficerName(prev, name))}
+              />
+            )}
+            {activeType === 'kimia_air' && (
+              <KimiaAirForm
+                form={kimiaAirForm}
+                officerHistory={officerHistory}
+                onRemoveOfficer={(name) => setOfficerHistory((prev) => removeOfficerName(prev, name))}
+              />
+            )}
+            {activeType === 'makanan' && (
+              <MakananForm
+                form={makananForm}
+                officerHistory={officerHistory}
+                onRemoveOfficer={(name) => setOfficerHistory((prev) => removeOfficerName(prev, name))}
+              />
+            )}
+            {activeType === 'usap_alat' && (
+              <UsapAlatForm
+                form={usapAlatForm}
+                officerHistory={officerHistory}
+                onRemoveOfficer={(name) => setOfficerHistory((prev) => removeOfficerName(prev, name))}
+              />
+            )}
           </form>
         </section>
 

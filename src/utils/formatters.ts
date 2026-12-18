@@ -122,10 +122,7 @@ function extractFirstNumber(value: string): number | null {
   return Number.isFinite(num) ? num : null;
 }
 
-export function evaluateChemicalParameter(
-  param: ChemicalParameter,
-  ambientTempC: string,
-): ComplianceState {
+export function evaluateChemicalParameter(param: ChemicalParameter): ComplianceState {
   const raw = param.result.trim();
   if (!raw) return 'neutral';
 
@@ -135,11 +132,7 @@ export function evaluateChemicalParameter(
   // Dynamically parse maxLimit so custom or edited parameters remain validated
   if (limit) {
     if (/suhu\s*udara/i.test(limit)) {
-      const ambient = extractFirstNumber(ambientTempC);
-      if (numeric === null || ambient === null) return 'neutral';
-      const deltaMatch = limit.match(/[±+-]\s*(\d+[.,]?\d*)/);
-      const tolerance = deltaMatch ? (extractFirstNumber(deltaMatch[1]) ?? 3) : 3;
-      return Math.abs(numeric - ambient) <= tolerance ? 'pass' : 'fail';
+      return 'neutral';
     }
 
     const rangeMatch = limit.match(/^(\d+[.,]?\d*)\s*[-–]\s*(\d+[.,]?\d*)$/);
@@ -167,7 +160,7 @@ export function evaluateChemicalParameter(
   }
 
   const rule = param.validationRule;
-  if (!rule || rule.kind === 'none') return 'neutral';
+  if (!rule || rule.kind === 'none' || rule.kind === 'temp_delta') return 'neutral';
 
   if (rule.kind === 'exact_text') {
     if (!rule.expectedText) return 'neutral';
@@ -185,23 +178,18 @@ export function evaluateChemicalParameter(
   if (rule.kind === 'range' && rule.min !== undefined && rule.max !== undefined) {
     return numeric >= rule.min && numeric <= rule.max ? 'pass' : 'fail';
   }
-  if (rule.kind === 'temp_delta' && rule.max !== undefined) {
-    const ambient = extractFirstNumber(ambientTempC);
-    if (ambient === null) return 'neutral';
-    return Math.abs(numeric - ambient) <= rule.max ? 'pass' : 'fail';
-  }
 
   return 'neutral';
 }
 
-export function buildAutoConclusion(
-  groups: ChemicalGroup[],
-  ambientTempC: string,
-): { text: string; failedNames: string[] } {
+export function buildAutoConclusion(groups: ChemicalGroup[]): {
+  text: string;
+  failedNames: string[];
+} {
   const failedNames: string[] = [];
   for (const group of groups) {
     for (const param of group.parameters) {
-      if (evaluateChemicalParameter(param, ambientTempC) === 'fail') {
+      if (evaluateChemicalParameter(param) === 'fail') {
         failedNames.push(param.name);
       }
     }
