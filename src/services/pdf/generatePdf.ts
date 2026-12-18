@@ -31,10 +31,10 @@ const KOP_SCALE = 0.9;
 const KOP_W = A4_W * KOP_SCALE; // 189mm
 const KOP_H = A4_H * KOP_SCALE; // 267.3mm
 const KOP_X = (A4_W - KOP_W) / 2; // 10.5mm centered
-// Reserve ~44mm (~10 enters) below footer box for automatic Srikandi TTE stamp
-const FOOTER_DISCLAIMER_Y = 233;
-const FOOTER_SAFE_TOP_Y = 228;
-const TABLE_BOTTOM_MARGIN = 69;
+// Reserve ~22mm below footer box consistently across all 4 templates
+const FOOTER_DISCLAIMER_Y = 255;
+const FOOTER_SAFE_TOP_Y = 250;
+const TABLE_BOTTOM_MARGIN = 47;
 
 let cachedKopDataUrl: string | null = null;
 
@@ -87,13 +87,17 @@ function drawTitleAndNumber(
   y: number,
   letterNumberText: string,
   withAsterisk: boolean,
+  compact = false,
 ): number {
   const titleText = withAsterisk
     ? 'LAPORAN HASIL UJI (TEST REPORT)*'
     : 'LAPORAN HASIL UJI (TEST REPORT)';
 
+  const titlePt = compact ? 12 : 13.5;
+  const numPt = compact ? 10 : 11;
+
   doc.setFont('times', 'bold');
-  doc.setFontSize(13.5);
+  doc.setFontSize(titlePt);
   doc.text(titleText, A4_W / 2, y, { align: 'center' });
 
   const titleW = doc.getTextWidth(titleText);
@@ -102,9 +106,9 @@ function drawTitleAndNumber(
   doc.line((A4_W - titleW) / 2, y + 0.9, (A4_W + titleW) / 2, y + 0.9);
 
   doc.setFont('times', 'normal');
-  doc.setFontSize(11);
-  doc.text(letterNumberText, A4_W / 2, y + 5.5, { align: 'center' });
-  return y + 11.5;
+  doc.setFontSize(numPt);
+  doc.text(letterNumberText, A4_W / 2, y + (compact ? 4.6 : 5.5), { align: 'center' });
+  return y + (compact ? 9 : 11.5);
 }
 
 function drawMetadataRows(
@@ -114,6 +118,7 @@ function drawMetadataRows(
   labelWidth: number,
   rows: ReadonlyArray<{ label: string; value: string }>,
   fontSizePt = 10,
+  rowGapMm = 1.2,
 ): number {
   const valueX = marginLeft + labelWidth + 4;
   const maxValW = A4_W - valueX - 20;
@@ -128,10 +133,10 @@ function drawMetadataRows(
     const wrapped = doc.splitTextToSize(row.value || '', maxValW);
     doc.text(wrapped, valueX, y);
     const lineCount = Math.max(1, wrapped.length);
-    y += lineCount * (fontSizePt * 0.45) + 1.2;
+    y += lineCount * (fontSizePt * 0.42) + rowGapMm;
   }
 
-  return y + 2;
+  return y + (rowGapMm < 1 ? 1 : 2);
 }
 
 function drawSignatureBlock(
@@ -143,9 +148,14 @@ function drawSignatureBlock(
   topMarginNewPage: number,
   kopDataUrl: string,
   fontSizePt = 10,
+  compact = false,
 ): void {
   const { dateLine, roleLine, signatureSpace, nameLine } = getSignatureLines(sig);
-  const sigNeededH = signatureSpace ? 43 : 34;
+  const roleStep = compact ? 4.5 : 5;
+  const ttdStep = compact ? 22.5 : 26;
+  const nameStep = compact ? 40.5 : 47;
+  const manualNameStep = compact ? 22 : 26;
+  const sigNeededH = signatureSpace ? (compact ? 44 : 52) : compact ? 28 : 34;
 
   let y = startY;
   if (y + sigNeededH > FOOTER_SAFE_TOP_Y) {
@@ -160,15 +170,15 @@ function drawSignatureBlock(
   doc.setFont('times', 'normal');
   doc.setFontSize(fontSizePt);
   doc.text(dateLine.trimStart() ? dateLine : '', sigX, y);
-  doc.text(roleLine, sigX, y + 5);
+  doc.text(roleLine, sigX, y + roleStep);
 
   if (signatureSpace) {
     // Align "${ttd_pengirim}" under the second "a" in "${jabatan_pengirim},"
     const ttdOffset = doc.getTextWidth('${jab');
-    doc.text(signatureSpace, sigX + ttdOffset, y + 21.5);
-    doc.text(nameLine, sigX, y + 38);
+    doc.text(signatureSpace, sigX + ttdOffset, y + ttdStep);
+    doc.text(nameLine, sigX, y + nameStep);
   } else {
-    doc.text(nameLine, sigX, y + 26);
+    doc.text(nameLine, sigX, y + manualNameStep);
   }
 }
 
@@ -305,15 +315,15 @@ function renderAirMinum(doc: PdfWithAutoTable, data: AirMinumFormData, kopDataUr
 function renderKimiaAir(doc: PdfWithAutoTable, data: KimiaAirFormData, kopDataUrl: string): void {
   const marginL = 20;
   const marginR = 18;
-  const topY = 44;
+  const topY = 43;
   const contentW = A4_W - marginL - marginR;
 
-  let y = drawTitleAndNumber(doc, topY, formatLetterNumber(data.letterNumber, 'title'), false);
+  let y = drawTitleAndNumber(doc, topY, formatLetterNumber(data.letterNumber, 'title'), false, true);
   y = drawMetadataRows(
     doc,
-    y - 1.5,
+    y,
     marginL,
-    44,
+    40,
     [
       { label: 'Jenis air', value: data.jenisAir },
       { label: 'Berasal dari', value: data.berasalDari },
@@ -324,16 +334,17 @@ function renderKimiaAir(doc: PdfWithAutoTable, data: KimiaAirFormData, kopDataUr
       },
       { label: 'Lokasi pengambilan', value: data.lokasiPengambilan },
     ],
-    9.5,
+    8.5,
+    0.45,
   );
 
   doc.setFont('times', 'bold');
-  doc.setFontSize(9.5);
+  doc.setFontSize(8.5);
   doc.text(TEMPLATE_TEXT.kimiaAir.subtitleLine1, A4_W / 2, y + 1, { align: 'center' });
-  doc.setFontSize(8.8);
-  doc.text(TEMPLATE_TEXT.kimiaAir.subtitleLine2, A4_W / 2, y + 5, { align: 'center' });
-  doc.text(TEMPLATE_TEXT.kimiaAir.subtitleLine3, A4_W / 2, y + 8.8, { align: 'center' });
-  y += 11.5;
+  doc.setFontSize(7.8);
+  doc.text(TEMPLATE_TEXT.kimiaAir.subtitleLine2, A4_W / 2, y + 4.2, { align: 'center' });
+  doc.text(TEMPLATE_TEXT.kimiaAir.subtitleLine3, A4_W / 2, y + 7.4, { align: 'center' });
+  y += 9.5;
 
   const bodyRows: RowInput[] = [];
   for (const group of data.groups) {
@@ -357,9 +368,9 @@ function renderKimiaAir(doc: PdfWithAutoTable, data: KimiaAirFormData, kopDataUr
         { content: param.name, styles: { halign: 'left' } },
         param.unit,
         param.maxLimit,
-        { content: param.method, styles: { fontSize: 7.5 } },
+        { content: param.method, styles: { fontSize: 6.7 } },
         normalizeDecimalComma(param.result),
-        { content: param.note, styles: { halign: 'left', fontSize: 7.5 } },
+        { content: param.note, styles: { halign: 'left', fontSize: 6.7 } },
       ]);
     });
   }
@@ -372,19 +383,19 @@ function renderKimiaAir(doc: PdfWithAutoTable, data: KimiaAirFormData, kopDataUr
     rowPageBreak: 'avoid',
     styles: {
       font: 'times',
-      fontSize: 8.2,
+      fontSize: 7.3,
       textColor: [0, 0, 0],
       lineColor: [0, 0, 0],
       lineWidth: 0.2,
       halign: 'center',
       valign: 'middle',
-      cellPadding: { top: 1.2, bottom: 1.2, left: 1.6, right: 1.6 },
+      cellPadding: { top: 0.6, bottom: 0.6, left: 1.3, right: 1.3 },
     },
     headStyles: {
       fillColor: [242, 244, 247],
       textColor: [0, 0, 0],
       fontStyle: 'bold',
-      fontSize: 8.2,
+      fontSize: 7.4,
     },
     columnStyles: {
       0: { cellWidth: 8 },
@@ -414,24 +425,24 @@ function renderKimiaAir(doc: PdfWithAutoTable, data: KimiaAirFormData, kopDataUr
     },
   });
 
-  y = (doc.lastAutoTable?.finalY ?? y + 60) + 5;
-  y = ensureSpaceOrAddPage(doc, y, 14, topY, kopDataUrl);
+  y = (doc.lastAutoTable?.finalY ?? y + 60) + 3.5;
+  y = ensureSpaceOrAddPage(doc, y, 12, topY, kopDataUrl);
 
   doc.setFont('times', 'normal');
-  doc.setFontSize(9);
+  doc.setFontSize(8.2);
   doc.text(TEMPLATE_TEXT.kimiaAir.noteId, marginL, y);
 
   doc.setFont('times', 'bold');
   const labelKesimpulan = 'Kesimpulan : ';
-  doc.text(labelKesimpulan, marginL, y + 4.4);
+  doc.text(labelKesimpulan, marginL, y + 3.8);
   const labelW = doc.getTextWidth(labelKesimpulan);
 
   doc.setFont('times', 'normal');
   const conclLines = doc.splitTextToSize(data.kesimpulan, contentW - labelW);
-  doc.text(conclLines, marginL + labelW, y + 4.4);
-  const afterConclY = y + 4.4 + conclLines.length * 4 + 6;
+  doc.text(conclLines, marginL + labelW, y + 3.8);
+  const afterConclY = y + 3.8 + conclLines.length * 3.5 + 4;
 
-  drawSignatureBlock(doc, afterConclY, data.signature, marginL, marginR, topY, kopDataUrl, 9.5);
+  drawSignatureBlock(doc, afterConclY, data.signature, marginL, marginR, topY, kopDataUrl, 9, true);
 }
 
 function renderMakanan(doc: PdfWithAutoTable, data: MakananFormData, kopDataUrl: string): void {

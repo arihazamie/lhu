@@ -178,26 +178,29 @@ export function createOfficialFooter(): Footer {
 export function createReportTitleParagraphs(
   letterNumberText: string,
   withAsterisk: boolean,
+  compact = false,
 ): Paragraph[] {
+  const titlePt = compact ? 12 : 13.5;
+  const numPt = compact ? 10 : 11;
   return [
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { before: 0, after: 40 },
+      spacing: { before: 0, after: compact ? 20 : 40 },
       children: [
-        run('LAPORAN HASIL UJI (', { sizePt: 13.5, bold: true, underline: true }),
+        run('LAPORAN HASIL UJI (', { sizePt: titlePt, bold: true, underline: true }),
         run('TEST REPORT', {
-          sizePt: 13.5,
+          sizePt: titlePt,
           bold: true,
           italics: true,
           underline: true,
         }),
-        run(withAsterisk ? ')*' : ')', { sizePt: 13.5, bold: true, underline: true }),
+        run(withAsterisk ? ')*' : ')', { sizePt: titlePt, bold: true, underline: true }),
       ],
     }),
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { before: 0, after: 140 },
-      children: [run(letterNumberText, { sizePt: 11 })],
+      spacing: { before: 0, after: compact ? 80 : 140 },
+      children: [run(letterNumberText, { sizePt: numPt })],
     }),
   ];
 }
@@ -206,7 +209,10 @@ export function createMetadataTable(
   rows: ReadonlyArray<{ label: string; value: string; italicPart?: string }>,
   colWidths: [number, number, number],
   fontSizePt = 10,
+  compact = false,
 ): Table {
+  const padV = compact ? 8 : 20;
+  const lineH = compact ? 200 : 240;
   return new Table({
     width: { size: colWidths[0] + colWidths[1] + colWidths[2], type: WidthType.DXA },
     columnWidths: [...colWidths],
@@ -226,31 +232,31 @@ export function createMetadataTable(
         children: [
           new TableCell({
             width: { size: colWidths[0], type: WidthType.DXA },
-            margins: { top: 20, bottom: 20, left: 0, right: 40 },
+            margins: { top: padV, bottom: padV, left: 0, right: 40 },
             children: [
               new Paragraph({
-                spacing: { before: 0, after: 0, line: 240 },
+                spacing: { before: 0, after: 0, line: lineH },
                 children: labelRuns,
               }),
             ],
           }),
           new TableCell({
             width: { size: colWidths[1], type: WidthType.DXA },
-            margins: { top: 20, bottom: 20, left: 20, right: 20 },
+            margins: { top: padV, bottom: padV, left: 20, right: 20 },
             children: [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                spacing: { before: 0, after: 0, line: 240 },
+                spacing: { before: 0, after: 0, line: lineH },
                 children: [run(':', { sizePt: fontSizePt })],
               }),
             ],
           }),
           new TableCell({
             width: { size: colWidths[2], type: WidthType.DXA },
-            margins: { top: 20, bottom: 20, left: 40, right: 0 },
+            margins: { top: padV, bottom: padV, left: 40, right: 0 },
             children: [
               new Paragraph({
-                spacing: { before: 0, after: 0, line: 240 },
+                spacing: { before: 0, after: 0, line: lineH },
                 children: [run(item.value, { sizePt: fontSizePt })],
               }),
             ],
@@ -265,10 +271,14 @@ export function createSignatureTable(
   sig: SignatureFields,
   totalWidthDxa: number,
   fontSizePt = 10,
+  compact = false,
 ): Table {
   const { dateLine, roleLine, signatureSpace, nameLine } = getSignatureLines(sig);
   const leftWidth = Math.round(totalWidthDxa * 0.54);
   const rightWidth = totalWidthDxa - leftWidth;
+  const ttdGap = compact ? 620 : 800;
+  const manualGap = compact ? 480 : 620;
+  const ttdIndent = compact ? 400 : 440;
 
   const rightParagraphs: Paragraph[] = [
     new Paragraph({
@@ -276,7 +286,7 @@ export function createSignatureTable(
       children: [run(dateLine, { sizePt: fontSizePt })],
     }),
     new Paragraph({
-      spacing: { before: 0, after: signatureSpace ? 560 : 620 },
+      spacing: { before: 0, after: signatureSpace ? ttdGap : manualGap },
       children: [run(roleLine, { sizePt: fontSizePt })],
     }),
   ];
@@ -285,8 +295,8 @@ export function createSignatureTable(
     rightParagraphs.push(
       new Paragraph({
         // Align "${ttd_pengirim}" under the second "a" in "${jabatan_pengirim},"
-        indent: { left: 440 },
-        spacing: { before: 0, after: 560 },
+        indent: { left: ttdIndent },
+        spacing: { before: 0, after: ttdGap },
         children: [run(signatureSpace, { sizePt: fontSizePt })],
       }),
     );

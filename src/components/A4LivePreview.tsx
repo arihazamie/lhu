@@ -24,17 +24,33 @@ const MIN_ZOOM = 0.4;
 const MAX_ZOOM = 1.2;
 const ZOOM_STEP = 0.08;
 
-function SignatureBlockPreview({ sig }: { sig: SignatureFields }) {
+function SignatureBlockPreview({
+  sig,
+  compact = false,
+}: {
+  sig: SignatureFields;
+  compact?: boolean;
+}) {
   const { dateLine, roleLine, signatureSpace, nameLine } = getSignatureLines(sig);
   return (
-    <div className="mt-6 flex justify-end">
-      <div className="w-[46%] text-left text-[10pt] leading-[1.35]">
+    <div className={compact ? 'mt-3 flex justify-end' : 'mt-6 flex justify-end'}>
+      <div
+        className={`w-[46%] text-left leading-[1.3] ${compact ? 'text-[9pt]' : 'text-[10pt] leading-[1.35]'}`}
+      >
         <div className="whitespace-pre">{dateLine}</div>
         <div>{roleLine || '\u00A0'}</div>
         {signatureSpace ? (
-          <div className="my-[38px] pl-[22pt] font-normal">{signatureSpace}</div>
+          <div
+            className={
+              compact
+                ? 'my-[43px] pl-[20pt] font-normal'
+                : 'my-[56px] pl-[22pt] font-normal'
+            }
+          >
+            {signatureSpace}
+          </div>
         ) : (
-          <div className="h-12" />
+          <div className={compact ? 'h-9' : 'h-12'} />
         )}
         <div>{nameLine || '\u00A0'}</div>
       </div>
@@ -180,20 +196,26 @@ export function A4LivePreview({ payload }: A4LivePreviewProps) {
               backgroundSize: `${Math.round(PAGE_WIDTH * 0.9)}px ${Math.round(PAGE_MIN_HEIGHT * 0.9)}px`,
               backgroundRepeat: 'no-repeat',
               backgroundPosition: 'top center',
-              paddingTop: isKimia ? '163px' : '173px',
+              paddingTop: isKimia ? '162px' : '173px',
               paddingLeft: isKimia ? '75px' : '94px',
               paddingRight: isKimia ? '68px' : '75px',
-              paddingBottom: '166px',
+              paddingBottom: '84px',
             }}
           >
             <div>
               {/* Title & Letter Number */}
               <div className="text-center">
-                <div className="text-[13.5pt] font-bold underline decoration-1 underline-offset-2">
+                <div
+                  className={`font-bold underline decoration-1 underline-offset-2 ${
+                    isKimia ? 'text-[12pt]' : 'text-[13.5pt]'
+                  }`}
+                >
                   LAPORAN HASIL UJI (<span className="italic">TEST REPORT</span>)
                   {!isKimia && '*'}
                 </div>
-                <div className="mt-0.5 whitespace-pre text-[11pt]">{letterNumberText}</div>
+                <div className={`mt-0.5 whitespace-pre ${isKimia ? 'text-[10pt]' : 'text-[11pt]'}`}>
+                  {letterNumberText}
+                </div>
               </div>
 
               {/* Body per template */}
@@ -327,59 +349,59 @@ export function A4LivePreview({ payload }: A4LivePreviewProps) {
               )}
 
               {payload.type === 'kimia_air' && (
-                <div className="mt-2.5 text-[9.5pt]">
-                  <table className="w-full border-collapse leading-[1.28]">
+                <div className="mt-1.5 text-[8.5pt]">
+                  <table className="w-full border-collapse leading-[1.18]">
                     <tbody>
                       <tr>
-                        <td className="w-[27%] py-[1px]">Jenis air</td>
+                        <td className="w-[27%] py-[0.5px]">Jenis air</td>
                         <td className="w-4 text-center">:</td>
                         <td>{payload.data.jenisAir}</td>
                       </tr>
                       <tr>
-                        <td className="py-[1px]">Berasal dari</td>
+                        <td className="py-[0.5px]">Berasal dari</td>
                         <td className="text-center">:</td>
                         <td>{payload.data.berasalDari}</td>
                       </tr>
                       <tr>
-                        <td className="py-[1px]">Petugas</td>
+                        <td className="py-[0.5px]">Petugas</td>
                         <td className="text-center">:</td>
                         <td>{payload.data.petugas}</td>
                       </tr>
                       <tr>
-                        <td className="py-[1px]">Diambil/diterima tgl.</td>
+                        <td className="py-[0.5px]">Diambil/diterima tgl.</td>
                         <td className="text-center">:</td>
                         <td>
                           {formatIndonesianLongDate(payload.data.diambilDiterimaTanggalIso)}
                         </td>
                       </tr>
                       <tr>
-                        <td className="py-[1px]">Lokasi pengambilan</td>
+                        <td className="py-[0.5px]">Lokasi pengambilan</td>
                         <td className="text-center">:</td>
                         <td>{payload.data.lokasiPengambilan}</td>
                       </tr>
                     </tbody>
                   </table>
 
-                  <div className="mt-2 text-center font-bold leading-[1.25]">
-                    <div className="text-[9.5pt]">{TEMPLATE_TEXT.kimiaAir.subtitleLine1}</div>
-                    <div className="text-[8.8pt]">{TEMPLATE_TEXT.kimiaAir.subtitleLine2}</div>
-                    <div className="text-[8.8pt]">{TEMPLATE_TEXT.kimiaAir.subtitleLine3}</div>
+                  <div className="mt-1.5 text-center font-bold leading-[1.18]">
+                    <div className="text-[8.5pt]">{TEMPLATE_TEXT.kimiaAir.subtitleLine1}</div>
+                    <div className="text-[8pt]">{TEMPLATE_TEXT.kimiaAir.subtitleLine2}</div>
+                    <div className="text-[8pt]">{TEMPLATE_TEXT.kimiaAir.subtitleLine3}</div>
                   </div>
 
-                  <table className="mt-1.5 w-full border-collapse border border-black text-[8.2pt] leading-[1.2]">
+                  <table className="mt-1 w-full border-collapse border border-black text-[7.4pt] leading-[1.12]">
                     <thead>
                       <tr className="bg-[#f2f4f7] text-center font-bold">
-                        <th className="w-[5%] border border-black px-1 py-1">No.</th>
-                        <th className="w-[24%] border border-black px-1 py-1">
+                        <th className="w-[5%] border border-black px-1 py-0.5">No.</th>
+                        <th className="w-[24%] border border-black px-1 py-0.5">
                           Parameter yang diperiksa
                         </th>
-                        <th className="w-[10%] border border-black px-1 py-1">Satuan</th>
-                        <th className="w-[18%] border border-black px-1 py-1">
+                        <th className="w-[10%] border border-black px-1 py-0.5">Satuan</th>
+                        <th className="w-[18%] border border-black px-1 py-0.5">
                           Kadar maksimum yang diperbolehkan
                         </th>
-                        <th className="w-[16%] border border-black px-1 py-1">Metode Pengujian</th>
-                        <th className="w-[13%] border border-black px-1 py-1">Hasil Pengujian</th>
-                        <th className="w-[14%] border border-black px-1 py-1">Keterangan</th>
+                        <th className="w-[16%] border border-black px-1 py-0.5">Metode Pengujian</th>
+                        <th className="w-[13%] border border-black px-1 py-0.5">Hasil Pengujian</th>
+                        <th className="w-[14%] border border-black px-1 py-0.5">Keterangan</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -391,14 +413,14 @@ export function A4LivePreview({ payload }: A4LivePreviewProps) {
                     </tbody>
                   </table>
 
-                  <div className="mt-2 text-[9pt] leading-[1.3]">
+                  <div className="mt-1.5 text-[8.2pt] leading-[1.2]">
                     <div>{TEMPLATE_TEXT.kimiaAir.noteId}</div>
                     <div>
                       <span className="font-bold">Kesimpulan : </span>
                       {payload.data.kesimpulan}
                     </div>
                   </div>
-                  <SignatureBlockPreview sig={payload.data.signature} />
+                  <SignatureBlockPreview sig={payload.data.signature} compact />
                 </div>
               )}
 
@@ -641,7 +663,7 @@ export function A4LivePreview({ payload }: A4LivePreviewProps) {
             </div>
 
             {/* Official Footer (Disclaimer + Anti-Gratifikasi Box) */}
-            <div className="mt-6 pt-2">
+            <div className={isKimia ? 'mt-4 pt-1' : 'mt-6 pt-2'}>
               <div className="text-[7.5pt] leading-[1.25]">
                 <div>{OFFICIAL_FOOTER.disclaimerId}</div>
                 <div className="italic">{OFFICIAL_FOOTER.disclaimerEn}</div>
@@ -677,27 +699,27 @@ function FragmentGroupPreview({
   return (
     <>
       <tr className="bg-[#fafafa]">
-        <td className="border border-black px-1 py-0.5" />
-        <td className="border border-black px-1.5 py-0.5 font-bold">{group.title}</td>
-        <td className="border border-black px-1 py-0.5" />
-        <td className="border border-black px-1 py-0.5" />
-        <td className="border border-black px-1 py-0.5" />
-        <td className="border border-black px-1 py-0.5" />
-        <td className="border border-black px-1 py-0.5" />
+        <td className="border border-black px-1 py-[1.5px]" />
+        <td className="border border-black px-1.5 py-[1.5px] font-bold">{group.title}</td>
+        <td className="border border-black px-1 py-[1.5px]" />
+        <td className="border border-black px-1 py-[1.5px]" />
+        <td className="border border-black px-1 py-[1.5px]" />
+        <td className="border border-black px-1 py-[1.5px]" />
+        <td className="border border-black px-1 py-[1.5px]" />
       </tr>
       {group.parameters.map((param, idx) => (
         <tr key={param.id}>
-          <td className="border border-black px-1 py-0.5 text-center">{idx + 1}.</td>
-          <td className="border border-black px-1.5 py-0.5">{param.name}</td>
-          <td className="border border-black px-1 py-0.5 text-center">{param.unit}</td>
-          <td className="border border-black px-1 py-0.5 text-center">{param.maxLimit}</td>
-          <td className="border border-black px-1 py-0.5 text-center text-[7.5pt]">
+          <td className="border border-black px-1 py-[1.5px] text-center">{idx + 1}.</td>
+          <td className="border border-black px-1.5 py-[1.5px]">{param.name}</td>
+          <td className="border border-black px-1 py-[1.5px] text-center">{param.unit}</td>
+          <td className="border border-black px-1 py-[1.5px] text-center">{param.maxLimit}</td>
+          <td className="border border-black px-1 py-[1.5px] text-center text-[6.8pt]">
             <MultilineText text={param.method} />
           </td>
-          <td className="border border-black px-1 py-0.5 text-center">
+          <td className="border border-black px-1 py-[1.5px] text-center">
             {normalizeDecimalComma(param.result)}
           </td>
-          <td className="border border-black px-1 py-0.5 text-[7.5pt]">{param.note}</td>
+          <td className="border border-black px-1 py-[1.5px] text-[6.8pt]">{param.note}</td>
         </tr>
       ))}
     </>

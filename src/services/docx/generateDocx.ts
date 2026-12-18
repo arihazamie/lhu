@@ -257,54 +257,54 @@ function buildKimiaAirChildren(data: KimiaAirFormData): (Paragraph | Table)[] {
         makeCell({
           widthDxa: colW[0],
           shading: HEADER_SHADING,
-          padV: 45,
-          padH: 40,
-          children: multilineParagraphs('No.', { sizePt: 8.5, bold: true }),
+          padV: 24,
+          padH: 35,
+          children: multilineParagraphs('No.', { sizePt: 7.5, bold: true }),
         }),
         makeCell({
           widthDxa: colW[1],
           shading: HEADER_SHADING,
-          padV: 45,
-          padH: 55,
-          children: multilineParagraphs('Parameter yang diperiksa', { sizePt: 8.5, bold: true }),
+          padV: 24,
+          padH: 45,
+          children: multilineParagraphs('Parameter yang diperiksa', { sizePt: 7.5, bold: true }),
         }),
         makeCell({
           widthDxa: colW[2],
           shading: HEADER_SHADING,
-          padV: 45,
-          padH: 40,
-          children: multilineParagraphs('Satuan', { sizePt: 8.5, bold: true }),
+          padV: 24,
+          padH: 35,
+          children: multilineParagraphs('Satuan', { sizePt: 7.5, bold: true }),
         }),
         makeCell({
           widthDxa: colW[3],
           shading: HEADER_SHADING,
-          padV: 45,
-          padH: 45,
+          padV: 24,
+          padH: 40,
           children: multilineParagraphs('Kadar maksimum yang diperbolehkan', {
-            sizePt: 8.5,
+            sizePt: 7.5,
             bold: true,
           }),
         }),
         makeCell({
           widthDxa: colW[4],
           shading: HEADER_SHADING,
-          padV: 45,
-          padH: 45,
-          children: multilineParagraphs('Metode Pengujian', { sizePt: 8.5, bold: true }),
+          padV: 24,
+          padH: 40,
+          children: multilineParagraphs('Metode Pengujian', { sizePt: 7.5, bold: true }),
         }),
         makeCell({
           widthDxa: colW[5],
           shading: HEADER_SHADING,
-          padV: 45,
-          padH: 45,
-          children: multilineParagraphs('Hasil Pengujian', { sizePt: 8.5, bold: true }),
+          padV: 24,
+          padH: 40,
+          children: multilineParagraphs('Hasil Pengujian', { sizePt: 7.5, bold: true }),
         }),
         makeCell({
           widthDxa: colW[6],
           shading: HEADER_SHADING,
-          padV: 45,
-          padH: 45,
-          children: multilineParagraphs('Keterangan', { sizePt: 8.5, bold: true }),
+          padV: 24,
+          padH: 40,
+          children: multilineParagraphs('Keterangan', { sizePt: 7.5, bold: true }),
         }),
       ],
     }),
@@ -320,20 +320,20 @@ function buildKimiaAirChildren(data: KimiaAirFormData): (Paragraph | Table)[] {
           makeCell({
             widthDxa: colW[0],
             shading: GROUP_SHADING,
-            padV: 30,
-            padH: 40,
+            padV: 16,
+            padH: 35,
             children: [new Paragraph({ children: [] })],
           }),
           makeCell({
             widthDxa: colW[1],
             shading: GROUP_SHADING,
-            padV: 30,
-            padH: 55,
+            padV: 16,
+            padH: 45,
             children: [
               new Paragraph({
                 alignment: AlignmentType.LEFT,
                 spacing: { before: 0, after: 0 },
-                children: [run(group.title, { sizePt: 8.5, bold: true })],
+                children: [run(group.title, { sizePt: 7.5, bold: true })],
               }),
             ],
           }),
@@ -341,8 +341,8 @@ function buildKimiaAirChildren(data: KimiaAirFormData): (Paragraph | Table)[] {
             makeCell({
               widthDxa: w,
               shading: GROUP_SHADING,
-              padV: 30,
-              padH: 40,
+              padV: 16,
+              padH: 35,
               children: [new Paragraph({ children: [] })],
             }),
           ),
@@ -357,49 +357,49 @@ function buildKimiaAirChildren(data: KimiaAirFormData): (Paragraph | Table)[] {
           children: [
             makeCell({
               widthDxa: colW[0],
-              padV: 28,
-              padH: 35,
-              children: multilineParagraphs(`${idx + 1}.`, { sizePt: 8.5 }),
+              padV: 14,
+              padH: 30,
+              children: multilineParagraphs(`${idx + 1}.`, { sizePt: 7.5 }),
             }),
             makeCell({
               widthDxa: colW[1],
-              padV: 28,
-              padH: 55,
+              padV: 14,
+              padH: 45,
               children: multilineParagraphs(param.name, {
-                sizePt: 8.5,
+                sizePt: 7.5,
                 alignment: AlignmentType.LEFT,
               }),
             }),
             makeCell({
               widthDxa: colW[2],
-              padV: 28,
-              padH: 35,
-              children: multilineParagraphs(param.unit, { sizePt: 8.5 }),
+              padV: 14,
+              padH: 30,
+              children: multilineParagraphs(param.unit, { sizePt: 7.5 }),
             }),
             makeCell({
               widthDxa: colW[3],
-              padV: 28,
-              padH: 40,
-              children: multilineParagraphs(param.maxLimit, { sizePt: 8.5 }),
+              padV: 14,
+              padH: 35,
+              children: multilineParagraphs(param.maxLimit, { sizePt: 7.5 }),
             }),
             makeCell({
               widthDxa: colW[4],
-              padV: 28,
-              padH: 40,
-              children: multilineParagraphs(param.method, { sizePt: 8 }),
+              padV: 14,
+              padH: 35,
+              children: multilineParagraphs(param.method, { sizePt: 6.8 }),
             }),
             makeCell({
               widthDxa: colW[5],
-              padV: 28,
-              padH: 40,
-              children: multilineParagraphs(normalizeDecimalComma(param.result), { sizePt: 8.5 }),
+              padV: 14,
+              padH: 35,
+              children: multilineParagraphs(normalizeDecimalComma(param.result), { sizePt: 7.5 }),
             }),
             makeCell({
               widthDxa: colW[6],
-              padV: 28,
-              padH: 45,
+              padV: 14,
+              padH: 40,
               children: multilineParagraphs(param.note, {
-                sizePt: 8,
+                sizePt: 6.8,
                 alignment: AlignmentType.LEFT,
               }),
             }),
@@ -418,7 +418,7 @@ function buildKimiaAirChildren(data: KimiaAirFormData): (Paragraph | Table)[] {
 
   const t = TEMPLATE_TEXT.kimiaAir;
   return [
-    ...createReportTitleParagraphs(formatLetterNumber(data.letterNumber, 'title'), false),
+    ...createReportTitleParagraphs(formatLetterNumber(data.letterNumber, 'title'), false, true),
     createMetadataTable(
       [
         { label: 'Jenis air', value: data.jenisAir },
@@ -430,31 +430,32 @@ function buildKimiaAirChildren(data: KimiaAirFormData): (Paragraph | Table)[] {
         },
         { label: 'Lokasi pengambilan', value: data.lokasiPengambilan },
       ],
-      [2600, 260, KIMIA_CONTENT_WIDTH - 2860],
-      9.5,
+      [2500, 240, KIMIA_CONTENT_WIDTH - 2740],
+      8.5,
+      true,
     ),
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { before: 100, after: 80, line: 220 },
+      spacing: { before: 60, after: 50, line: 200 },
       children: [
-        run(t.subtitleLine1, { sizePt: 10, bold: true }),
+        run(t.subtitleLine1, { sizePt: 8.5, bold: true }),
         new TextRun({ break: 1 }),
-        run(t.subtitleLine2, { sizePt: 9, bold: true }),
+        run(t.subtitleLine2, { sizePt: 8, bold: true }),
         new TextRun({ break: 1 }),
-        run(t.subtitleLine3, { sizePt: 9, bold: true }),
+        run(t.subtitleLine3, { sizePt: 8, bold: true }),
       ],
     }),
     resultTable,
     new Paragraph({
-      spacing: { before: 90, after: 140, line: 220 },
+      spacing: { before: 60, after: 90, line: 200 },
       children: [
-        run(t.noteId, { sizePt: 9 }),
+        run(t.noteId, { sizePt: 8.2 }),
         new TextRun({ break: 1 }),
-        run('Kesimpulan : ', { sizePt: 9, bold: true }),
-        run(data.kesimpulan, { sizePt: 9 }),
+        run('Kesimpulan : ', { sizePt: 8.2, bold: true }),
+        run(data.kesimpulan, { sizePt: 8.2 }),
       ],
     }),
-    createSignatureTable(data.signature, KIMIA_CONTENT_WIDTH, 9.5),
+    createSignatureTable(data.signature, KIMIA_CONTENT_WIDTH, 9, true),
   ];
 }
 
@@ -847,20 +848,20 @@ export async function generateLhuDocx(payload: AnyLhuPayload): Promise<Uint8Arra
             size: A4_PAGE_SIZE,
             margin: isKimia
               ? {
-                  top: 2495, // ~44mm, clears 90% scaled letterhead cleanly
-                  bottom: 3855, // ~68mm, clears elevated footer + 10-line Srikandi slot
+                  top: 2438, // ~43mm, clears 90% scaled letterhead cleanly
+                  bottom: 2608, // ~46mm, clears footer cleanly
                   left: 1134,
                   right: 1020,
                   header: 0,
-                  footer: 2495, // ~44mm (~10 enters) reserved below footer for Srikandi
+                  footer: 1247, // ~22mm below footer box on every page
                 }
               : {
                   top: 2608, // ~46mm, clears 90% scaled letterhead cleanly
-                  bottom: 3855, // ~68mm, clears elevated footer + 10-line Srikandi slot
+                  bottom: 2608, // ~46mm, clears footer cleanly
                   left: 1417,
                   right: 1134,
                   header: 0,
-                  footer: 2495, // ~44mm (~10 enters) reserved below footer for Srikandi
+                  footer: 1247, // ~22mm below footer box on every page
                 },
           },
         },
