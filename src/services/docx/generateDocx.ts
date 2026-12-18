@@ -333,7 +333,7 @@ function buildKimiaAirChildren(data: KimiaAirFormData): (Paragraph | Table)[] {
               new Paragraph({
                 alignment: AlignmentType.LEFT,
                 spacing: { before: 0, after: 0 },
-                children: [run(group.title, { sizePt: 8, bold: true })],
+                children: [run(group.title, { sizePt: 8.5, bold: true })],
               }),
             ],
           }),
@@ -366,7 +366,7 @@ function buildKimiaAirChildren(data: KimiaAirFormData): (Paragraph | Table)[] {
               padV: 14,
               padH: 45,
               children: multilineParagraphs(param.name, {
-                sizePt: 8,
+                sizePt: 8.5,
                 alignment: AlignmentType.LEFT,
               }),
             }),

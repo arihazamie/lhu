@@ -95,20 +95,21 @@ function drawTitleAndNumber(
 
   const titlePt = compact ? 12.5 : 13.5;
   const numPt = compact ? 10.5 : 11;
+  const titleY = y + 4.5;
 
   doc.setFont('times', 'bold');
   doc.setFontSize(titlePt);
-  doc.text(titleText, A4_W / 2, y, { align: 'center' });
+  doc.text(titleText, A4_W / 2, titleY, { align: 'center' });
 
   const titleW = doc.getTextWidth(titleText);
   doc.setDrawColor(0, 0, 0);
   doc.setLineWidth(0.35);
-  doc.line((A4_W - titleW) / 2, y + 0.9, (A4_W + titleW) / 2, y + 0.9);
+  doc.line((A4_W - titleW) / 2, titleY + 0.9, (A4_W + titleW) / 2, titleY + 0.9);
 
   doc.setFont('times', 'normal');
   doc.setFontSize(numPt);
-  doc.text(letterNumberText, A4_W / 2, y + (compact ? 4.6 : 5.5), { align: 'center' });
-  return y + (compact ? 9 : 11.5);
+  doc.text(letterNumberText, A4_W / 2, titleY + (compact ? 4.6 : 5.5), { align: 'center' });
+  return titleY + (compact ? 13.5 : 16);
 }
 
 function drawMetadataRows(
@@ -354,7 +355,7 @@ function renderKimiaAir(doc: PdfWithAutoTable, data: KimiaAirFormData, kopDataUr
       { content: '', styles: { fillColor: [250, 250, 250] } },
       {
         content: group.title,
-        styles: { fillColor: [250, 250, 250], fontStyle: 'bold', halign: 'left' },
+        styles: { fillColor: [250, 250, 250], fontStyle: 'bold', halign: 'left', fontSize: 8.3 },
       },
       { content: '', styles: { fillColor: [250, 250, 250] } },
       { content: '', styles: { fillColor: [250, 250, 250] } },
@@ -366,7 +367,7 @@ function renderKimiaAir(doc: PdfWithAutoTable, data: KimiaAirFormData, kopDataUr
     group.parameters.forEach((param, idx) => {
       bodyRows.push([
         `${idx + 1}.`,
-        { content: param.name, styles: { halign: 'left' } },
+        { content: param.name, styles: { halign: 'left', fontSize: 8.3 } },
         param.unit,
         param.maxLimit,
         { content: param.method, styles: { fontSize: 7.2 } },

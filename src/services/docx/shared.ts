@@ -185,7 +185,7 @@ export function createReportTitleParagraphs(
   return [
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { before: 0, after: compact ? 20 : 40 },
+      spacing: { before: 240, after: compact ? 20 : 40 },
       children: [
         run('LAPORAN HASIL UJI (', { sizePt: titlePt, bold: true, underline: true }),
         run('TEST REPORT', {
@@ -199,7 +199,7 @@ export function createReportTitleParagraphs(
     }),
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { before: 0, after: compact ? 80 : 140 },
+      spacing: { before: 0, after: compact ? 320 : 380 },
       children: [run(letterNumberText, { sizePt: numPt })],
     }),
   ];

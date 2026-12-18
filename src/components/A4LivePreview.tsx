@@ -204,7 +204,7 @@ export function A4LivePreview({ payload }: A4LivePreviewProps) {
           >
             <div>
               {/* Title & Letter Number */}
-              <div className="text-center">
+              <div className="mt-[16px] text-center">
                 <div
                   className={`font-bold underline decoration-1 underline-offset-2 ${
                     isKimia ? 'text-[12.5pt]' : 'text-[13.5pt]'
@@ -213,7 +213,11 @@ export function A4LivePreview({ payload }: A4LivePreviewProps) {
                   LAPORAN HASIL UJI (<span className="italic">TEST REPORT</span>)
                   {!isKimia && '*'}
                 </div>
-                <div className={`mt-0.5 whitespace-pre ${isKimia ? 'text-[10.5pt]' : 'text-[11pt]'}`}>
+                <div
+                  className={`mt-0.5 mb-[16px] whitespace-pre ${
+                    isKimia ? 'text-[10.5pt]' : 'text-[11pt]'
+                  }`}
+                >
                   {letterNumberText}
                 </div>
               </div>
@@ -700,7 +704,9 @@ function FragmentGroupPreview({
     <>
       <tr className="bg-[#fafafa]">
         <td className="border border-black px-1 py-[1.5px]" />
-        <td className="border border-black px-1.5 py-[1.5px] font-bold">{group.title}</td>
+        <td className="border border-black px-1.5 py-[1.5px] text-[8.4pt] font-bold">
+          {group.title}
+        </td>
         <td className="border border-black px-1 py-[1.5px]" />
         <td className="border border-black px-1 py-[1.5px]" />
         <td className="border border-black px-1 py-[1.5px]" />
@@ -710,7 +716,7 @@ function FragmentGroupPreview({
       {group.parameters.map((param, idx) => (
         <tr key={param.id}>
           <td className="border border-black px-1 py-[1.5px] text-center">{idx + 1}.</td>
-          <td className="border border-black px-1.5 py-[1.5px]">{param.name}</td>
+          <td className="border border-black px-1.5 py-[1.5px] text-[8.4pt]">{param.name}</td>
           <td className="border border-black px-1 py-[1.5px] text-center">{param.unit}</td>
           <td className="border border-black px-1 py-[1.5px] text-center">{param.maxLimit}</td>
           <td className="border border-black px-1 py-[1.5px] text-center text-[7.3pt]">
