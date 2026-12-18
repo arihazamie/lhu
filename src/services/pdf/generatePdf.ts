@@ -169,16 +169,17 @@ function drawSignatureBlock(
 
   doc.setFont('times', 'normal');
   doc.setFontSize(fontSizePt);
+  const oneSpaceW = doc.getTextWidth(' ');
   doc.text(dateLine.trimStart() ? dateLine : '', sigX, y);
-  doc.text(roleLine, sigX, y + roleStep);
+  doc.text(roleLine, sigX - oneSpaceW, y + roleStep);
 
   if (signatureSpace) {
     // Align "${ttd_pengirim}" under the second "a" in "${jabatan_pengirim},"
     const ttdOffset = doc.getTextWidth('${jab');
     doc.text(signatureSpace, sigX + ttdOffset, y + ttdStep);
-    doc.text(nameLine, sigX, y + nameStep);
+    doc.text(nameLine, sigX - oneSpaceW, y + nameStep);
   } else {
-    doc.text(nameLine, sigX, y + manualNameStep);
+    doc.text(nameLine, sigX - oneSpaceW, y + manualNameStep);
   }
 }
 

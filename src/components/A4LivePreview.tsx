@@ -38,7 +38,7 @@ function SignatureBlockPreview({
         className={`w-[46%] text-left leading-[1.3] ${compact ? 'text-[9pt]' : 'text-[10pt] leading-[1.35]'}`}
       >
         <div className="whitespace-pre">{dateLine}</div>
-        <div>{roleLine || '\u00A0'}</div>
+        <div className="-ml-[3pt]">{roleLine || '\u00A0'}</div>
         {signatureSpace ? (
           <div
             className={
@@ -52,7 +52,7 @@ function SignatureBlockPreview({
         ) : (
           <div className={compact ? 'h-9' : 'h-12'} />
         )}
-        <div>{nameLine || '\u00A0'}</div>
+        <div className="-ml-[3pt]">{nameLine || '\u00A0'}</div>
       </div>
     </div>
   );

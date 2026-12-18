@@ -274,14 +274,16 @@ export function createSignatureTable(
   compact = false,
 ): Table {
   const { dateLine, roleLine, signatureSpace, nameLine } = getSignatureLines(sig);
-  const leftWidth = Math.round(totalWidthDxa * 0.54);
+  const oneSpaceDxa = 60; // ~3pt (1 space in Times New Roman)
+  const leftWidth = Math.round(totalWidthDxa * 0.54) - oneSpaceDxa;
   const rightWidth = totalWidthDxa - leftWidth;
   const ttdGap = compact ? 620 : 800;
   const manualGap = compact ? 480 : 620;
-  const ttdIndent = compact ? 400 : 440;
+  const ttdIndent = (compact ? 400 : 440) + oneSpaceDxa;
 
   const rightParagraphs: Paragraph[] = [
     new Paragraph({
+      indent: { left: oneSpaceDxa },
       spacing: { before: 0, after: 20 },
       children: [run(dateLine, { sizePt: fontSizePt })],
     }),
