@@ -234,7 +234,7 @@ function sanitizeFileSegment(raw: string): string {
     .trim()
     .replace(/[<>:"/\\|?*]+/g, '')
     .replace(/\s+/g, '_')
-    .slice(0, 40);
+    .slice(0, 60);
 }
 
 export function buildSuggestedFilename(
@@ -249,32 +249,46 @@ export function buildSuggestedFilename(
   };
 
   let monthLabel = '';
-  let locationSegment = '';
+  let sampleOrLocation = '';
   const year = payload.data.letterNumber.year.trim() || String(new Date().getFullYear());
 
   if (payload.type === 'air_minum') {
     const dateLong = formatIndonesianLongDate(payload.data.diterimaTanggalIso);
     monthLabel = dateLong.split(' ')[1] ?? '';
-    locationSegment = payload.data.titikPengambilan || payload.data.berasalDari;
+    sampleOrLocation = payload.data.titikPengambilan;
   } else if (payload.type === 'kimia_air') {
     const dateLong = formatIndonesianLongDate(payload.data.diambilDiterimaTanggalIso);
     monthLabel = dateLong.split(' ')[1] ?? '';
-    locationSegment = payload.data.lokasiPengambilan || payload.data.berasalDari;
+    sampleOrLocation = payload.data.lokasiPengambilan;
   } else if (payload.type === 'makanan') {
     const dateLong = formatIndonesianLongDate(payload.data.diterimaTanggalIso);
     monthLabel = dateLong.split(' ')[1] ?? '';
-    locationSegment = payload.data.titikPengambilan.split('\n')[0] || payload.data.jenisMakanan;
+    const firstLoc = payload.data.titikPengambilan.split('\n')[0]?.trim() ?? '';
+    sampleOrLocation =
+      payload.data.jenisMakanan.trim() && firstLoc
+        ? `${payload.data.jenisMakanan.trim()}_${firstLoc}`
+        : firstLoc || payload.data.jenisMakanan;
   } else {
     const dateLong = formatIndonesianLongDate(payload.data.diterimaTanggalIso);
     monthLabel = dateLong.split(' ')[1] ?? '';
-    locationSegment = payload.data.titikPengambilan.split('\n')[0] || payload.data.jenisAlat;
+    const firstLoc = payload.data.titikPengambilan.split('\n')[0]?.trim() ?? '';
+    sampleOrLocation =
+      payload.data.jenisAlat.trim() && firstLoc
+        ? `${payload.data.jenisAlat.trim()}_${firstLoc}`
+        : firstLoc || payload.data.jenisAlat;
   }
+
+  const wilkerSegment = sanitizeFileSegment(payload.data.berasalDari);
+  const locationSegment = sanitizeFileSegment(sampleOrLocation);
+  const includeLocation =
+    Boolean(locationSegment) && locationSegment.toLowerCase() !== wilkerSegment.toLowerCase();
 
   const segments = [
     labelMap[payload.type],
     sanitizeFileSegment(monthLabel),
     year,
-    sanitizeFileSegment(locationSegment),
+    wilkerSegment,
+    includeLocation ? locationSegment : '',
   ].filter(Boolean);
 
   return `${segments.join('_')}.${ext}`;
