@@ -60,32 +60,77 @@ function drawKopBackground(doc: jsPDF, kopDataUrl: string): void {
   doc.addImage(kopDataUrl, 'PNG', KOP_X, 0, KOP_W, KOP_H, 'bbkk_kop', 'FAST');
 }
 
+interface StyledToken {
+  text: string;
+  url?: string;
+}
+
 function drawOfficialFooter(doc: jsPDF, marginLeft: number, marginRight: number): void {
   const contentW = A4_W - marginLeft - marginRight;
-  const centerX = marginLeft + contentW / 2;
   const disclaimerY = FOOTER_DISCLAIMER_Y;
 
   doc.setFont('times', 'normal');
-  doc.setFontSize(7.5);
-  doc.setTextColor(0, 0, 0);
+  doc.setFontSize(8.5);
+  doc.setTextColor(89, 89, 89);
   doc.text(OFFICIAL_FOOTER.disclaimerId, marginLeft, disclaimerY);
 
   doc.setFont('times', 'italic');
-  doc.text(OFFICIAL_FOOTER.disclaimerEn, marginLeft, disclaimerY + 3.4);
+  doc.text(OFFICIAL_FOOTER.disclaimerEn, marginLeft, disclaimerY + 3.7);
 
-  // Use Helvetica (standard PDF metric equivalent of Arial) at 9pt inside the official notice box
+  // Match exact 3-line official footer wrap inside the 160mm (3cm left / 2cm right) box
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9);
-  doc.setTextColor(45, 45, 45);
-  const noticeLines = doc.splitTextToSize(`"${OFFICIAL_FOOTER.antiGratifikasi}"`, contentW - 6);
-  const lineH = 3.9;
-  const boxY = disclaimerY + 5.5;
-  const boxH = Math.max(15, noticeLines.length * lineH + 4.5);
+  doc.setFontSize(8.4);
 
-  doc.setDrawColor(85, 85, 85);
-  doc.setLineWidth(0.25);
+  const lines: StyledToken[][] = [
+    [
+      {
+        text: 'Kementerian Kesehatan tidak menerima suap dan/atau gratifikasi dalam bentuk apapun. Jika terdapat potensi suap',
+      },
+    ],
+    [
+      { text: 'atau gratifikasi silakan laporkan melalui HALO KEMENKES 1500567 dan ' },
+      { text: OFFICIAL_FOOTER.wbsUrl, url: OFFICIAL_FOOTER.wbsUrl },
+      { text: '. Untuk verifikasi' },
+    ],
+    [
+      { text: 'keaslian tanda tangan elektronik, silakan unggah dokumen pada laman ' },
+      { text: OFFICIAL_FOOTER.tteUrl, url: OFFICIAL_FOOTER.tteUrl },
+      { text: OFFICIAL_FOOTER.antiGratifikasiSuffix },
+    ],
+  ];
+
+  const padX = 2.4;
+  const lineH = 4.0;
+  const padTop = 4.6;
+  const padBottom = 2.4;
+  const boxY = disclaimerY + 5.7;
+  const boxH = padTop + (lines.length - 1) * lineH + padBottom;
+
+  doc.setDrawColor(102, 102, 102);
+  doc.setLineWidth(0.28);
   doc.rect(marginLeft, boxY, contentW, boxH, 'S');
-  doc.text(noticeLines, centerX, boxY + 4.6, { align: 'center', lineHeightFactor: 1.25 });
+
+  lines.forEach((line, lineIdx) => {
+    let cursorX = marginLeft + padX;
+    const baselineY = boxY + padTop + lineIdx * lineH;
+    for (const token of line) {
+      const w = doc.getTextWidth(token.text);
+      if (token.url) {
+        doc.setTextColor(51, 102, 238);
+        doc.text(token.text, cursorX, baselineY);
+        doc.setDrawColor(51, 102, 238);
+        doc.setLineWidth(0.2);
+        doc.line(cursorX, baselineY + 0.6, cursorX + w, baselineY + 0.6);
+        doc.link(cursorX, baselineY - 3, w, 3.8, { url: token.url });
+      } else {
+        doc.setTextColor(102, 102, 102);
+        doc.text(token.text, cursorX, baselineY);
+      }
+      cursorX += w;
+    }
+  });
+
+  doc.setDrawColor(0, 0, 0);
   doc.setTextColor(0, 0, 0);
 }
 

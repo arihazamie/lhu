@@ -18,11 +18,12 @@ export const SRIKANDI_PLACEHOLDERS = {
 
 export const OFFICIAL_FOOTER = {
   disclaimerId:
-    '*Dilarang menggandakan sebagian isi hasil uji kecuali sepenuhnya, tanpa izin tertulis dari Laboratorium.',
+    '*Dilarang menggandakan sebagian isi hasil uji kecuali sepenuhnya tanpa izin tertulis dari Laboratorium.',
   disclaimerEn:
     '*The Test Report shall not be reproduced except in full, without written approval of the laboratory.',
-  antiGratifikasi:
-    'Kementerian Kesehatan tidak menerima suap dan/atau gratifikasi dalam bentuk apapun. Jika terdapat potensi suap atau gratifikasi silakan laporkan melalui HALO KEMENKES 1500567 dan https://wbs.kemkes.go.id. Untuk verifikasi keaslian tanda tangan elektronik, silakan unggah dokumen pada laman https://tte.komdigi.go.id/verifyPDF.',
+  wbsUrl: 'https://wbs.kemkes.go.id',
+  tteUrl: 'https://tte.komdigi.go.id/verifyPDF',
+  antiGratifikasiSuffix: '.',
 } as const;
 
 export const REPORT_TABS: ReadonlyArray<{

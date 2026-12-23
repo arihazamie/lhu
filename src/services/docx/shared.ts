@@ -1,6 +1,7 @@
 import {
   AlignmentType,
   BorderStyle,
+  ExternalHyperlink,
   Footer,
   Header,
   HorizontalPositionRelativeFrom,
@@ -47,10 +48,10 @@ export const THIN_BORDERS = {
 } as const;
 
 export const BOX_BORDERS = {
-  top: { style: BorderStyle.SINGLE, size: 6, color: '555555' },
-  bottom: { style: BorderStyle.SINGLE, size: 6, color: '555555' },
-  left: { style: BorderStyle.SINGLE, size: 6, color: '555555' },
-  right: { style: BorderStyle.SINGLE, size: 6, color: '555555' },
+  top: { style: BorderStyle.SINGLE, size: 6, color: '666666' },
+  bottom: { style: BorderStyle.SINGLE, size: 6, color: '666666' },
+  left: { style: BorderStyle.SINGLE, size: 6, color: '666666' },
+  right: { style: BorderStyle.SINGLE, size: 6, color: '666666' },
 } as const;
 
 export const HEADER_SHADING = {
@@ -135,11 +136,11 @@ export function createOfficialFooter(): Footer {
     children: [
       new Paragraph({
         alignment: AlignmentType.LEFT,
-        spacing: { before: 0, after: 40, line: 220 },
+        spacing: { before: 0, after: 50, line: 220 },
         children: [
-          run(OFFICIAL_FOOTER.disclaimerId, { sizePt: 7.5 }),
+          run(OFFICIAL_FOOTER.disclaimerId, { sizePt: 8.5, color: '595959' }),
           new TextRun({ break: 1 }),
-          run(OFFICIAL_FOOTER.disclaimerEn, { sizePt: 7.5, italics: true }),
+          run(OFFICIAL_FOOTER.disclaimerEn, { sizePt: 8.5, italics: true, color: '595959' }),
         ],
       }),
       new Table({
@@ -154,16 +155,66 @@ export function createOfficialFooter(): Footer {
             cantSplit: true,
             children: [
               new TableCell({
-                margins: { top: 60, bottom: 60, left: 100, right: 100 },
+                margins: { top: 70, bottom: 70, left: 100, right: 100 },
                 children: [
                   new Paragraph({
-                    alignment: AlignmentType.CENTER,
-                    spacing: { before: 0, after: 0, line: 230 },
+                    alignment: AlignmentType.LEFT,
+                    spacing: { before: 0, after: 0, line: 245 },
                     children: [
-                      run(`“${OFFICIAL_FOOTER.antiGratifikasi}”`, {
+                      run(
+                        'Kementerian Kesehatan tidak menerima suap dan/atau gratifikasi dalam bentuk apapun. Jika terdapat potensi suap',
+                        {
+                          font: 'Arial',
+                          sizePt: 8,
+                          color: '666666',
+                        },
+                      ),
+                      new TextRun({ break: 1 }),
+                      run('atau gratifikasi silakan laporkan melalui HALO KEMENKES 1500567 dan ', {
                         font: 'Arial',
-                        sizePt: 9,
-                        color: '333333',
+                        sizePt: 8,
+                        color: '666666',
+                      }),
+                      new ExternalHyperlink({
+                        link: OFFICIAL_FOOTER.wbsUrl,
+                        children: [
+                          run(OFFICIAL_FOOTER.wbsUrl, {
+                            font: 'Arial',
+                            sizePt: 8,
+                            color: '3366EE',
+                            underline: true,
+                          }),
+                        ],
+                      }),
+                      run('. Untuk verifikasi', {
+                        font: 'Arial',
+                        sizePt: 8,
+                        color: '666666',
+                      }),
+                      new TextRun({ break: 1 }),
+                      run(
+                        'keaslian tanda tangan elektronik, silakan unggah dokumen pada laman ',
+                        {
+                          font: 'Arial',
+                          sizePt: 8,
+                          color: '666666',
+                        },
+                      ),
+                      new ExternalHyperlink({
+                        link: OFFICIAL_FOOTER.tteUrl,
+                        children: [
+                          run(OFFICIAL_FOOTER.tteUrl, {
+                            font: 'Arial',
+                            sizePt: 8,
+                            color: '3366EE',
+                            underline: true,
+                          }),
+                        ],
+                      }),
+                      run(OFFICIAL_FOOTER.antiGratifikasiSuffix, {
+                        font: 'Arial',
+                        sizePt: 8,
+                        color: '666666',
                       }),
                     ],
                   }),

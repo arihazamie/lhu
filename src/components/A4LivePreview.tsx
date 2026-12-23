@@ -668,12 +668,39 @@ export function A4LivePreview({ payload }: A4LivePreviewProps) {
 
             {/* Official Footer (Disclaimer + Anti-Gratifikasi Box) */}
             <div className={isKimia ? 'mt-4 pt-1' : 'mt-6 pt-2'}>
-              <div className="text-[7.5pt] leading-[1.25]">
+              <div className="text-[8.5pt] leading-[1.25] text-[#595959]">
                 <div>{OFFICIAL_FOOTER.disclaimerId}</div>
                 <div className="italic">{OFFICIAL_FOOTER.disclaimerEn}</div>
               </div>
-              <div className="mt-1 border border-slate-500 px-2.5 py-1.5 text-center font-['Arial',Helvetica,sans-serif] text-[9pt] leading-[1.28] text-slate-700">
-                “{OFFICIAL_FOOTER.antiGratifikasi}”
+              <div className="mt-1 border border-[#666666] px-[8px] py-[5px] text-left font-['Arial',Helvetica,sans-serif] text-[8.1pt] leading-[1.35] text-[#666666]">
+                <div>
+                  Kementerian Kesehatan tidak menerima suap dan/atau gratifikasi dalam bentuk
+                  apapun. Jika terdapat potensi suap
+                </div>
+                <div>
+                  atau gratifikasi silakan laporkan melalui HALO KEMENKES 1500567 dan{' '}
+                  <a
+                    href={OFFICIAL_FOOTER.wbsUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[#3366ee] underline"
+                  >
+                    {OFFICIAL_FOOTER.wbsUrl}
+                  </a>
+                  . Untuk verifikasi
+                </div>
+                <div>
+                  keaslian tanda tangan elektronik, silakan unggah dokumen pada laman{' '}
+                  <a
+                    href={OFFICIAL_FOOTER.tteUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[#3366ee] underline"
+                  >
+                    {OFFICIAL_FOOTER.tteUrl}
+                  </a>
+                  {OFFICIAL_FOOTER.antiGratifikasiSuffix}
+                </div>
               </div>
             </div>
           </article>
