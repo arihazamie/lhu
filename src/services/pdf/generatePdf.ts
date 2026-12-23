@@ -27,14 +27,18 @@ type PdfWithAutoTable = jsPDF & {
 
 const A4_W = 210;
 const A4_H = 297;
+const MARGIN_LEFT = 30; // 3cm official left margin
+const MARGIN_RIGHT = 20; // 2cm official right margin
+const CONTENT_W = A4_W - MARGIN_LEFT - MARGIN_RIGHT; // 160mm
+const CONTENT_CENTER_X = MARGIN_LEFT + CONTENT_W / 2; // 110mm
 const KOP_SCALE = 0.9;
 const KOP_W = A4_W * KOP_SCALE; // 189mm
 const KOP_H = A4_H * KOP_SCALE; // 267.3mm
 const KOP_X = (A4_W - KOP_W) / 2; // 10.5mm centered
-// Reserve ~22mm below footer box consistently across all 4 templates
-const FOOTER_DISCLAIMER_Y = 255;
-const FOOTER_SAFE_TOP_Y = 250;
-const TABLE_BOTTOM_MARGIN = 47;
+// Reserve ~22mm below Arial 9pt footer box consistently across all 4 templates
+const FOOTER_DISCLAIMER_Y = 249;
+const FOOTER_SAFE_TOP_Y = 244;
+const TABLE_BOTTOM_MARGIN = 53;
 
 let cachedKopDataUrl: string | null = null;
 
@@ -58,6 +62,7 @@ function drawKopBackground(doc: jsPDF, kopDataUrl: string): void {
 
 function drawOfficialFooter(doc: jsPDF, marginLeft: number, marginRight: number): void {
   const contentW = A4_W - marginLeft - marginRight;
+  const centerX = marginLeft + contentW / 2;
   const disclaimerY = FOOTER_DISCLAIMER_Y;
 
   doc.setFont('times', 'normal');
@@ -68,17 +73,19 @@ function drawOfficialFooter(doc: jsPDF, marginLeft: number, marginRight: number)
   doc.setFont('times', 'italic');
   doc.text(OFFICIAL_FOOTER.disclaimerEn, marginLeft, disclaimerY + 3.4);
 
+  // Use Helvetica (standard PDF metric equivalent of Arial) at 9pt inside the official notice box
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.setTextColor(45, 45, 45);
+  const noticeLines = doc.splitTextToSize(`"${OFFICIAL_FOOTER.antiGratifikasi}"`, contentW - 6);
+  const lineH = 3.9;
   const boxY = disclaimerY + 5.5;
-  const boxH = 14.5;
+  const boxH = Math.max(15, noticeLines.length * lineH + 4.5);
+
   doc.setDrawColor(85, 85, 85);
   doc.setLineWidth(0.25);
   doc.rect(marginLeft, boxY, contentW, boxH, 'S');
-
-  doc.setFont('times', 'normal');
-  doc.setFontSize(7);
-  doc.setTextColor(45, 45, 45);
-  const noticeLines = doc.splitTextToSize(`"${OFFICIAL_FOOTER.antiGratifikasi}"`, contentW - 5);
-  doc.text(noticeLines, A4_W / 2, boxY + 4, { align: 'center', lineHeightFactor: 1.25 });
+  doc.text(noticeLines, centerX, boxY + 4.6, { align: 'center', lineHeightFactor: 1.25 });
   doc.setTextColor(0, 0, 0);
 }
 
@@ -99,16 +106,23 @@ function drawTitleAndNumber(
 
   doc.setFont('times', 'bold');
   doc.setFontSize(titlePt);
-  doc.text(titleText, A4_W / 2, titleY, { align: 'center' });
+  doc.text(titleText, CONTENT_CENTER_X, titleY, { align: 'center' });
 
   const titleW = doc.getTextWidth(titleText);
   doc.setDrawColor(0, 0, 0);
   doc.setLineWidth(0.35);
-  doc.line((A4_W - titleW) / 2, titleY + 0.9, (A4_W + titleW) / 2, titleY + 0.9);
+  doc.line(
+    CONTENT_CENTER_X - titleW / 2,
+    titleY + 0.9,
+    CONTENT_CENTER_X + titleW / 2,
+    titleY + 0.9,
+  );
 
   doc.setFont('times', 'normal');
   doc.setFontSize(numPt);
-  doc.text(letterNumberText, A4_W / 2, titleY + (compact ? 4.6 : 5.5), { align: 'center' });
+  doc.text(letterNumberText, CONTENT_CENTER_X, titleY + (compact ? 4.6 : 5.5), {
+    align: 'center',
+  });
   return titleY + (compact ? 13.5 : 16);
 }
 
@@ -205,8 +219,8 @@ function sanitizePdfText(text: string): string {
 }
 
 function renderAirMinum(doc: PdfWithAutoTable, data: AirMinumFormData, kopDataUrl: string): void {
-  const marginL = 25;
-  const marginR = 20;
+  const marginL = MARGIN_LEFT;
+  const marginR = MARGIN_RIGHT;
   const topY = 46;
 
   let y = drawTitleAndNumber(doc, topY, formatLetterNumber(data.letterNumber, 'upper'), true);
@@ -254,11 +268,11 @@ function renderAirMinum(doc: PdfWithAutoTable, data: AirMinumFormData, kopDataUr
       fontSize: 9,
     },
     columnStyles: {
-      0: { cellWidth: 34 },
-      1: { cellWidth: 34 },
-      2: { cellWidth: 27 },
-      3: { cellWidth: 27 },
-      4: { cellWidth: 43 },
+      0: { cellWidth: 33 },
+      1: { cellWidth: 33 },
+      2: { cellWidth: 26 },
+      3: { cellWidth: 26 },
+      4: { cellWidth: 42 },
     },
     head: [
       [
@@ -315,8 +329,8 @@ function renderAirMinum(doc: PdfWithAutoTable, data: AirMinumFormData, kopDataUr
 }
 
 function renderKimiaAir(doc: PdfWithAutoTable, data: KimiaAirFormData, kopDataUrl: string): void {
-  const marginL = 20;
-  const marginR = 18;
+  const marginL = MARGIN_LEFT;
+  const marginR = MARGIN_RIGHT;
   const topY = 43;
   const contentW = A4_W - marginL - marginR;
 
@@ -342,10 +356,10 @@ function renderKimiaAir(doc: PdfWithAutoTable, data: KimiaAirFormData, kopDataUr
 
   doc.setFont('times', 'bold');
   doc.setFontSize(9);
-  doc.text(TEMPLATE_TEXT.kimiaAir.subtitleLine1, A4_W / 2, y + 1, { align: 'center' });
+  doc.text(TEMPLATE_TEXT.kimiaAir.subtitleLine1, CONTENT_CENTER_X, y + 1, { align: 'center' });
   doc.setFontSize(8.3);
-  doc.text(TEMPLATE_TEXT.kimiaAir.subtitleLine2, A4_W / 2, y + 4.4, { align: 'center' });
-  doc.text(TEMPLATE_TEXT.kimiaAir.subtitleLine3, A4_W / 2, y + 7.8, { align: 'center' });
+  doc.text(TEMPLATE_TEXT.kimiaAir.subtitleLine2, CONTENT_CENTER_X, y + 4.4, { align: 'center' });
+  doc.text(TEMPLATE_TEXT.kimiaAir.subtitleLine3, CONTENT_CENTER_X, y + 7.8, { align: 'center' });
   y += 10;
 
   const bodyRows: RowInput[] = [];
@@ -401,12 +415,12 @@ function renderKimiaAir(doc: PdfWithAutoTable, data: KimiaAirFormData, kopDataUr
     },
     columnStyles: {
       0: { cellWidth: 8 },
-      1: { cellWidth: 42 },
-      2: { cellWidth: 16 },
-      3: { cellWidth: 30 },
-      4: { cellWidth: 28 },
-      5: { cellWidth: 23 },
-      6: { cellWidth: 25 },
+      1: { cellWidth: 38 },
+      2: { cellWidth: 15 },
+      3: { cellWidth: 28 },
+      4: { cellWidth: 26 },
+      5: { cellWidth: 22 },
+      6: { cellWidth: 23 },
     },
     head: [
       [
@@ -448,8 +462,8 @@ function renderKimiaAir(doc: PdfWithAutoTable, data: KimiaAirFormData, kopDataUr
 }
 
 function renderMakanan(doc: PdfWithAutoTable, data: MakananFormData, kopDataUrl: string): void {
-  const marginL = 25;
-  const marginR = 20;
+  const marginL = MARGIN_LEFT;
+  const marginR = MARGIN_RIGHT;
   const topY = 46;
   const contentW = A4_W - marginL - marginR;
 
@@ -498,11 +512,11 @@ function renderMakanan(doc: PdfWithAutoTable, data: MakananFormData, kopDataUrl:
       fontSize: 9,
     },
     columnStyles: {
-      0: { cellWidth: 35 },
-      1: { cellWidth: 34 },
-      2: { cellWidth: 26 },
-      3: { cellWidth: 26 },
-      4: { cellWidth: 44 },
+      0: { cellWidth: 34 },
+      1: { cellWidth: 33 },
+      2: { cellWidth: 25 },
+      3: { cellWidth: 25 },
+      4: { cellWidth: 43 },
     },
     head: [
       [
@@ -562,8 +576,8 @@ function renderMakanan(doc: PdfWithAutoTable, data: MakananFormData, kopDataUrl:
 }
 
 function renderUsapAlat(doc: PdfWithAutoTable, data: UsapAlatFormData, kopDataUrl: string): void {
-  const marginL = 25;
-  const marginR = 20;
+  const marginL = MARGIN_LEFT;
+  const marginR = MARGIN_RIGHT;
   const topY = 46;
   const contentW = A4_W - marginL - marginR;
 
@@ -612,10 +626,10 @@ function renderUsapAlat(doc: PdfWithAutoTable, data: UsapAlatFormData, kopDataUr
       fontSize: 9,
     },
     columnStyles: {
-      0: { cellWidth: 42 },
-      1: { cellWidth: 38 },
-      2: { cellWidth: 38 },
-      3: { cellWidth: 47 },
+      0: { cellWidth: 40 },
+      1: { cellWidth: 37 },
+      2: { cellWidth: 37 },
+      3: { cellWidth: 46 },
     },
     head: [
       [
@@ -671,10 +685,6 @@ export async function generateLhuPdf(payload: AnyLhuPayload): Promise<Uint8Array
 
   drawKopBackground(doc, kopDataUrl);
 
-  const isKimia = payload.type === 'kimia_air';
-  const marginL = isKimia ? 20 : 25;
-  const marginR = isKimia ? 18 : 20;
-
   if (payload.type === 'air_minum') {
     renderAirMinum(doc, payload.data, kopDataUrl);
   } else if (payload.type === 'kimia_air') {
@@ -689,7 +699,7 @@ export async function generateLhuPdf(payload: AnyLhuPayload): Promise<Uint8Array
   const totalPages = doc.getNumberOfPages();
   for (let page = 1; page <= totalPages; page++) {
     doc.setPage(page);
-    drawOfficialFooter(doc, marginL, marginR);
+    drawOfficialFooter(doc, MARGIN_LEFT, MARGIN_RIGHT);
   }
 
   const arrayBuffer = doc.output('arraybuffer');

@@ -78,6 +78,7 @@ export async function getKopImageBytes(): Promise<Uint8Array> {
 export function run(
   text: string,
   opts?: {
+    font?: string;
     sizePt?: number;
     bold?: boolean;
     italics?: boolean;
@@ -87,7 +88,7 @@ export function run(
 ): TextRun {
   return new TextRun({
     text,
-    font: FONT_FAMILY,
+    font: opts?.font ?? FONT_FAMILY,
     size: Math.round((opts?.sizePt ?? 10) * 2),
     bold: opts?.bold,
     italics: opts?.italics,
@@ -157,10 +158,11 @@ export function createOfficialFooter(): Footer {
                 children: [
                   new Paragraph({
                     alignment: AlignmentType.CENTER,
-                    spacing: { before: 0, after: 0, line: 210 },
+                    spacing: { before: 0, after: 0, line: 230 },
                     children: [
                       run(`“${OFFICIAL_FOOTER.antiGratifikasi}”`, {
-                        sizePt: 7,
+                        font: 'Arial',
+                        sizePt: 9,
                         color: '333333',
                       }),
                     ],

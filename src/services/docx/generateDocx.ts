@@ -40,18 +40,18 @@ import {
   run,
 } from './shared';
 
-const MICRO_CONTENT_WIDTH = 9355; // 11906 - 1417(left) - 1134(right)
-const KIMIA_CONTENT_WIDTH = 9752; // 11906 - 1134(left) - 1020(right)
+// Official A4 content width: 210mm - 30mm(left) - 20mm(right) = 160mm (9071 dxa)
+const CONTENT_WIDTH = 9071;
 
 function buildAirMinumChildren(data: AirMinumFormData): (Paragraph | Table)[] {
   const takenLine = formatShortDateWithTime(data.diambilTanggalIso, data.diambilJam);
   const examinedLine = formatShortDateWithTime(data.diperiksaTanggalIso, data.diperiksaJam);
   const dateCellLines = [takenLine, examinedLine].filter(Boolean).join('\n');
 
-  const colW = [1950, 1950, 1550, 1550, 2355] as const;
+  const colW = [1890, 1890, 1500, 1500, 2291] as const;
 
   const resultTable = new Table({
-    width: { size: MICRO_CONTENT_WIDTH, type: WidthType.DXA },
+    width: { size: CONTENT_WIDTH, type: WidthType.DXA },
     columnWidths: [...colW],
     borders: THIN_BORDERS,
     rows: [
@@ -217,7 +217,7 @@ function buildAirMinumChildren(data: AirMinumFormData): (Paragraph | Table)[] {
         },
         { label: 'Hasil uji sebagai berikut', italicPart: 'Results as follow', value: '' },
       ],
-      [4200, 300, MICRO_CONTENT_WIDTH - 4500],
+      [4100, 280, CONTENT_WIDTH - 4380],
       10,
     ),
     new Paragraph({ spacing: { before: 100, after: 0 }, children: [] }),
@@ -242,12 +242,12 @@ function buildAirMinumChildren(data: AirMinumFormData): (Paragraph | Table)[] {
         run(t.noteEn, { sizePt: 10, italics: true }),
       ],
     }),
-    createSignatureTable(data.signature, MICRO_CONTENT_WIDTH, 10),
+    createSignatureTable(data.signature, CONTENT_WIDTH, 10),
   ];
 }
 
 function buildKimiaAirChildren(data: KimiaAirFormData): (Paragraph | Table)[] {
-  const colW = [420, 2360, 960, 1740, 1520, 1340, 1412] as const;
+  const colW = [410, 2180, 880, 1610, 1430, 1250, 1311] as const;
 
   const tableRows: TableRow[] = [
     new TableRow({
@@ -410,7 +410,7 @@ function buildKimiaAirChildren(data: KimiaAirFormData): (Paragraph | Table)[] {
   }
 
   const resultTable = new Table({
-    width: { size: KIMIA_CONTENT_WIDTH, type: WidthType.DXA },
+    width: { size: CONTENT_WIDTH, type: WidthType.DXA },
     columnWidths: [...colW],
     borders: THIN_BORDERS,
     rows: tableRows,
@@ -430,7 +430,7 @@ function buildKimiaAirChildren(data: KimiaAirFormData): (Paragraph | Table)[] {
         },
         { label: 'Lokasi pengambilan', value: data.lokasiPengambilan },
       ],
-      [2500, 240, KIMIA_CONTENT_WIDTH - 2740],
+      [2450, 240, CONTENT_WIDTH - 2690],
       9,
       true,
     ),
@@ -455,7 +455,7 @@ function buildKimiaAirChildren(data: KimiaAirFormData): (Paragraph | Table)[] {
         run(data.kesimpulan, { sizePt: 8.7 }),
       ],
     }),
-    createSignatureTable(data.signature, KIMIA_CONTENT_WIDTH, 9.5, true),
+    createSignatureTable(data.signature, CONTENT_WIDTH, 9.5, true),
   ];
 }
 
@@ -465,10 +465,10 @@ function buildMakananChildren(data: MakananFormData): (Paragraph | Table)[] {
   const examinedLine = formatShortDateWithTime(data.diperiksaTanggalIso, data.diperiksaJam);
   const dateCellLines = [takenLine, examinedLine].filter(Boolean).join('\n');
 
-  const colW = [1950, 1950, 1550, 1550, 2355] as const;
+  const colW = [1890, 1890, 1500, 1500, 2291] as const;
 
   const resultTable = new Table({
-    width: { size: MICRO_CONTENT_WIDTH, type: WidthType.DXA },
+    width: { size: CONTENT_WIDTH, type: WidthType.DXA },
     columnWidths: [...colW],
     borders: THIN_BORDERS,
     rows: [
@@ -631,7 +631,7 @@ function buildMakananChildren(data: MakananFormData): (Paragraph | Table)[] {
           value: formatIndonesianLongDate(data.diterimaTanggalIso),
         },
       ],
-      [3800, 300, MICRO_CONTENT_WIDTH - 4100],
+      [3750, 280, CONTENT_WIDTH - 4030],
       10,
     ),
     new Paragraph({ spacing: { before: 120, after: 0 }, children: [] }),
@@ -655,7 +655,7 @@ function buildMakananChildren(data: MakananFormData): (Paragraph | Table)[] {
         run(t.noteEn, { sizePt: 10, italics: true }),
       ],
     }),
-    createSignatureTable(data.signature, MICRO_CONTENT_WIDTH, 10),
+    createSignatureTable(data.signature, CONTENT_WIDTH, 10),
   ];
 }
 
@@ -665,10 +665,10 @@ function buildUsapAlatChildren(data: UsapAlatFormData): (Paragraph | Table)[] {
   const examinedLine = formatShortDateWithTime(data.diperiksaTanggalIso, data.diperiksaJam);
   const dateCellLines = [takenLine, examinedLine].filter(Boolean).join('\n');
 
-  const colW = [2339, 2339, 2339, 2338] as const;
+  const colW = [2268, 2268, 2268, 2267] as const;
 
   const resultTable = new Table({
-    width: { size: MICRO_CONTENT_WIDTH, type: WidthType.DXA },
+    width: { size: CONTENT_WIDTH, type: WidthType.DXA },
     columnWidths: [...colW],
     borders: THIN_BORDERS,
     rows: [
@@ -798,7 +798,7 @@ function buildUsapAlatChildren(data: UsapAlatFormData): (Paragraph | Table)[] {
           value: formatIndonesianLongDate(data.diterimaTanggalIso),
         },
       ],
-      [3800, 300, MICRO_CONTENT_WIDTH - 4100],
+      [3750, 280, CONTENT_WIDTH - 4030],
       10,
     ),
     new Paragraph({ spacing: { before: 120, after: 0 }, children: [] }),
@@ -821,7 +821,7 @@ function buildUsapAlatChildren(data: UsapAlatFormData): (Paragraph | Table)[] {
         run(t.noteEn, { sizePt: 10, italics: true }),
       ],
     }),
-    createSignatureTable(data.signature, MICRO_CONTENT_WIDTH, 10),
+    createSignatureTable(data.signature, CONTENT_WIDTH, 10),
   ];
 }
 
@@ -846,23 +846,14 @@ export async function generateLhuDocx(payload: AnyLhuPayload): Promise<Uint8Arra
         properties: {
           page: {
             size: A4_PAGE_SIZE,
-            margin: isKimia
-              ? {
-                  top: 2438, // ~43mm, clears 90% scaled letterhead cleanly
-                  bottom: 2608, // ~46mm, clears footer cleanly
-                  left: 1134,
-                  right: 1020,
-                  header: 0,
-                  footer: 1247, // ~22mm below footer box on every page
-                }
-              : {
-                  top: 2608, // ~46mm, clears 90% scaled letterhead cleanly
-                  bottom: 2608, // ~46mm, clears footer cleanly
-                  left: 1417,
-                  right: 1134,
-                  header: 0,
-                  footer: 1247, // ~22mm below footer box on every page
-                },
+            margin: {
+              top: isKimia ? 2438 : 2608, // ~43mm / ~46mm, clears 90% scaled letterhead cleanly
+              bottom: 2950, // ~52mm, clears disclaimer + Arial 9pt notice box + ~22mm bottom margin
+              left: 1701, // 3cm official left margin
+              right: 1134, // 2cm official right margin
+              header: 0,
+              footer: 1247, // ~22mm below footer box on every page
+            },
           },
         },
         headers: {

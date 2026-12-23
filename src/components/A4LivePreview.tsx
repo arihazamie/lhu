@@ -197,8 +197,8 @@ export function A4LivePreview({ payload }: A4LivePreviewProps) {
               backgroundRepeat: 'no-repeat',
               backgroundPosition: 'top center',
               paddingTop: isKimia ? '162px' : '173px',
-              paddingLeft: isKimia ? '75px' : '94px',
-              paddingRight: isKimia ? '68px' : '75px',
+              paddingLeft: '113px', // 3cm official left margin
+              paddingRight: '76px', // 2cm official right margin
               paddingBottom: '84px',
             }}
           >
@@ -672,7 +672,7 @@ export function A4LivePreview({ payload }: A4LivePreviewProps) {
                 <div>{OFFICIAL_FOOTER.disclaimerId}</div>
                 <div className="italic">{OFFICIAL_FOOTER.disclaimerEn}</div>
               </div>
-              <div className="mt-1 border border-slate-500 px-2.5 py-1.5 text-center text-[7pt] leading-[1.25] text-slate-700">
+              <div className="mt-1 border border-slate-500 px-2.5 py-1.5 text-center font-['Arial',Helvetica,sans-serif] text-[9pt] leading-[1.28] text-slate-700">
                 “{OFFICIAL_FOOTER.antiGratifikasi}”
               </div>
             </div>
