@@ -78,7 +78,7 @@ export function A4LivePreview({ payload }: A4LivePreviewProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const paperRef = useRef<HTMLElement | null>(null);
 
-  const isKimia = payload.type === 'kimia_air';
+  const isKimia = payload.type === 'kimia_air' || payload.type === 'fisika_air';
   const letterNumberText = formatLetterNumber(
     payload.data.letterNumber,
     isKimia ? 'title' : 'upper',
@@ -352,7 +352,7 @@ export function A4LivePreview({ payload }: A4LivePreviewProps) {
                 </div>
               )}
 
-              {payload.type === 'kimia_air' && (
+              {(payload.type === 'kimia_air' || payload.type === 'fisika_air') && (
                 <div className="mt-1.5 text-[9pt]">
                   <table className="w-full border-collapse leading-[1.18]">
                     <tbody>

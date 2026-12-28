@@ -19,6 +19,8 @@ interface KimiaAirFormProps {
   form: UseFormReturn<KimiaAirFormData>;
   officerHistory: string[];
   onRemoveOfficer: (name: string) => void;
+  defaultGroupsFactory?: () => ChemicalGroup[];
+  defaultResetTooltip?: string;
 }
 
 function makeUid(prefix: string): string {
@@ -34,7 +36,13 @@ function formatLimitHint(param: ChemicalParameter): string {
   return showUnit ? unit : '';
 }
 
-export function KimiaAirForm({ form, officerHistory, onRemoveOfficer }: KimiaAirFormProps) {
+export function KimiaAirForm({
+  form,
+  officerHistory,
+  onRemoveOfficer,
+  defaultGroupsFactory = createDefaultChemicalGroups,
+  defaultResetTooltip = 'Kembalikan ke daftar parameter default Permenkes',
+}: KimiaAirFormProps) {
   const {
     register,
     watch,
@@ -150,7 +158,7 @@ export function KimiaAirForm({ form, officerHistory, onRemoveOfficer }: KimiaAir
   };
 
   const handleResetParameters = () => {
-    const defaults = createDefaultChemicalGroups();
+    const defaults = defaultGroupsFactory();
     updateGroups(defaults);
     setValue('kesimpulanManualOverride', false);
     setOpenGroups(defaults[0] ? { [defaults[0].id]: true } : {});
@@ -245,7 +253,7 @@ export function KimiaAirForm({ form, officerHistory, onRemoveOfficer }: KimiaAir
               type="button"
               onClick={handleResetParameters}
               className="border-0 bg-transparent p-0 font-medium text-[var(--mute)] hover:text-[var(--ink)] cursor-pointer"
-              title="Kembalikan ke 2 grup / 14 parameter default Permenkes"
+              title={defaultResetTooltip}
             >
               Reset default
             </button>

@@ -244,6 +244,7 @@ export function buildSuggestedFilename(
   const labelMap: Record<AnyLhuPayload['type'], string> = {
     air_minum: 'LHU_Air_Minum',
     kimia_air: 'LHU_Kimia_Air',
+    fisika_air: 'LHU_Fisika_Air',
     makanan: 'LHU_Makanan',
     usap_alat: 'LHU_Usap_Alat',
   };
@@ -256,7 +257,7 @@ export function buildSuggestedFilename(
     const dateLong = formatIndonesianLongDate(payload.data.diterimaTanggalIso);
     monthLabel = dateLong.split(' ')[1] ?? '';
     sampleOrLocation = payload.data.titikPengambilan;
-  } else if (payload.type === 'kimia_air') {
+  } else if (payload.type === 'kimia_air' || payload.type === 'fisika_air') {
     const dateLong = formatIndonesianLongDate(payload.data.diambilDiterimaTanggalIso);
     monthLabel = dateLong.split(' ')[1] ?? '';
     sampleOrLocation = payload.data.lokasiPengambilan;

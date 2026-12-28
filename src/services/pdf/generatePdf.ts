@@ -732,7 +732,7 @@ export async function generateLhuPdf(payload: AnyLhuPayload): Promise<Uint8Array
 
   if (payload.type === 'air_minum') {
     renderAirMinum(doc, payload.data, kopDataUrl);
-  } else if (payload.type === 'kimia_air') {
+  } else if (payload.type === 'kimia_air' || payload.type === 'fisika_air') {
     renderKimiaAir(doc, payload.data, kopDataUrl);
   } else if (payload.type === 'makanan') {
     renderMakanan(doc, payload.data, kopDataUrl);

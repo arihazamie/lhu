@@ -827,12 +827,12 @@ function buildUsapAlatChildren(data: UsapAlatFormData): (Paragraph | Table)[] {
 
 export async function generateLhuDocx(payload: AnyLhuPayload): Promise<Uint8Array> {
   const kopBytes = await getKopImageBytes();
-  const isKimia = payload.type === 'kimia_air';
+  const isKimia = payload.type === 'kimia_air' || payload.type === 'fisika_air';
 
   let children: (Paragraph | Table)[];
   if (payload.type === 'air_minum') {
     children = buildAirMinumChildren(payload.data);
-  } else if (payload.type === 'kimia_air') {
+  } else if (payload.type === 'kimia_air' || payload.type === 'fisika_air') {
     children = buildKimiaAirChildren(payload.data);
   } else if (payload.type === 'makanan') {
     children = buildMakananChildren(payload.data);

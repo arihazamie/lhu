@@ -42,6 +42,11 @@ export const REPORT_TABS: ReadonlyArray<{
     shortDesc: 'Fisika & Kimia Anorganik Air (Permenkes No. 2/2023)',
   },
   {
+    id: 'fisika_air',
+    label: 'Fisika Air',
+    shortDesc: 'Fisika Air Lapangan (Permenkes No. 2/2023)',
+  },
+  {
     id: 'makanan',
     label: 'Makanan',
     shortDesc: 'Mikrobiologi Makanan (ISO 16649-2:2001)',
@@ -327,6 +332,79 @@ export function createDefaultChemicalGroups(): ChemicalGroup[] {
   ];
 }
 
+export function createDefaultFisikaGroups(): ChemicalGroup[] {
+  return [
+    {
+      id: 'grp-fisika-air',
+      title: 'Fisika',
+      parameters: [
+        {
+          id: 'param-fisika-bau',
+          name: 'Bau',
+          unit: '--',
+          maxLimit: 'Tidak berbau',
+          method: 'Organoleptik',
+          result: 'Tidak berbau',
+          note: '',
+          inputType: 'select_bau',
+          validationRule: { kind: 'exact_text', expectedText: 'Tidak berbau' },
+        },
+        {
+          id: 'param-fisika-rasa',
+          name: 'Rasa',
+          unit: '--',
+          maxLimit: 'Tidak berasa',
+          method: 'Organoleptik',
+          result: 'Tidak berasa',
+          note: '',
+          inputType: 'select_rasa',
+          validationRule: { kind: 'exact_text', expectedText: 'Tidak berasa' },
+        },
+        {
+          id: 'param-fisika-suhu',
+          name: 'Suhu',
+          unit: '°C',
+          maxLimit: 'suhu udara ±3,0 °C',
+          method: 'SNI-06-6989.23-2005',
+          result: '',
+          note: '',
+          validationRule: { kind: 'temp_delta', max: 3.0 },
+        },
+        {
+          id: 'param-fisika-tds',
+          name: 'Total zat padat terlarut (TDS)',
+          unit: 'mg/L',
+          maxLimit: '< 300',
+          method: 'SNI-06-2413-1991 butir 3.7',
+          result: '',
+          note: '',
+          validationRule: { kind: 'lt', max: 300 },
+        },
+        {
+          id: 'param-fisika-ph',
+          name: 'pH',
+          unit: '-',
+          maxLimit: '6,5-8,5',
+          method: 'SNI-06-6989.11-2004',
+          result: '',
+          note: 'Merupakan batas minimum dan maksimum',
+          validationRule: { kind: 'range', min: 6.5, max: 8.5 },
+        },
+        {
+          id: 'param-fisika-klor',
+          name: 'Sisa Klor',
+          unit: 'mg/L',
+          maxLimit: '0,2-0,5',
+          method: 'SNI 06-6989.11-2004',
+          result: '',
+          note: 'Merupakan batas minimum dan maksimum',
+          validationRule: { kind: 'range', min: 0.2, max: 0.5 },
+        },
+      ],
+    },
+  ];
+}
+
 export function createDefaultAirMinum(): AirMinumFormData {
   const year = getCurrentYear();
   return {
@@ -358,6 +436,22 @@ export function createDefaultKimiaAir(): KimiaAirFormData {
     diambilDiterimaTanggalIso: getTodayIso(),
     lokasiPengambilan: '',
     groups: createDefaultChemicalGroups(),
+    kesimpulan: TEMPLATE_TEXT.kimiaAir.defaultConclusionPass,
+    kesimpulanManualOverride: false,
+  };
+}
+
+export function createDefaultFisikaAir(): KimiaAirFormData {
+  const year = getCurrentYear();
+  return {
+    letterNumber: { sequence: '', year },
+    signature: createDefaultSignature(),
+    jenisAir: 'Air Minum',
+    berasalDari: '',
+    petugas: '',
+    diambilDiterimaTanggalIso: getTodayIso(),
+    lokasiPengambilan: '',
+    groups: createDefaultFisikaGroups(),
     kesimpulan: TEMPLATE_TEXT.kimiaAir.defaultConclusionPass,
     kesimpulanManualOverride: false,
   };

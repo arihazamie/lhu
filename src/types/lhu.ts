@@ -1,4 +1,4 @@
-export type ReportType = 'air_minum' | 'kimia_air' | 'makanan' | 'usap_alat';
+export type ReportType = 'air_minum' | 'kimia_air' | 'fisika_air' | 'makanan' | 'usap_alat';
 
 export type SignatureDateMode = 'year_only' | 'month_year' | 'full_date';
 
@@ -119,5 +119,6 @@ export type ComplianceState = 'pass' | 'fail' | 'neutral';
 export type AnyLhuPayload =
   | { type: 'air_minum'; data: AirMinumFormData }
   | { type: 'kimia_air'; data: KimiaAirFormData }
+  | { type: 'fisika_air'; data: KimiaAirFormData }
   | { type: 'makanan'; data: MakananFormData }
   | { type: 'usap_alat'; data: UsapAlatFormData };

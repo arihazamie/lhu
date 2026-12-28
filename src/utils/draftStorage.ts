@@ -13,6 +13,7 @@ export function loadActiveTab(fallback: ReportType): ReportType {
     if (
       raw === 'air_minum' ||
       raw === 'kimia_air' ||
+      raw === 'fisika_air' ||
       raw === 'makanan' ||
       raw === 'usap_alat'
     ) {
