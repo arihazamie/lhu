@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Maximize2, Minus, Plus, Printer } from 'lucide-react';
+import footerGratifikasiUrl from '../assets/footer-gratifikasi.png';
 import kopUrl from '../assets/kop-bbkk.png';
 import { OFFICIAL_FOOTER, TEMPLATE_TEXT } from '../constants/templates';
 import type { AnyLhuPayload, SignatureFields } from '../types/lhu';
@@ -212,7 +213,7 @@ export function A4LivePreview({ payload }: A4LivePreviewProps) {
               {/* Title & Letter Number */}
               <div className="mt-[16px] text-center">
                 <div
-                  className={`font-bold underline decoration-1 underline-offset-2 ${isKimia ? 'text-[12.5pt]' : 'text-[13.5pt]'
+                  className={`font-bold ${isKimia ? 'text-[12.5pt]' : 'text-[13.5pt]'
                     }`}
                 >
                   LAPORAN HASIL UJI (<span className="italic">TEST REPORT</span>)
@@ -673,36 +674,11 @@ export function A4LivePreview({ payload }: A4LivePreviewProps) {
                 <div>{OFFICIAL_FOOTER.disclaimerId}</div>
                 <div className="italic">{OFFICIAL_FOOTER.disclaimerEn}</div>
               </div>
-              <div className="mt-1 border border-[#666666] px-[8px] py-[5px] text-left font-['Arial',Helvetica,sans-serif] text-[8pt] leading-[1.35] text-[#666666]">
-                <div>
-                  Kementerian Kesehatan tidak menerima suap dan/atau gratifikasi dalam bentuk
-                  apapun. Jika terdapat potensi suap
-                </div>
-                <div>
-                  atau gratifikasi silakan laporkan melalui HALO KEMENKES 1500567 dan{' '}
-                  <a
-                    href={OFFICIAL_FOOTER.wbsUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-[#3366ee] underline"
-                  >
-                    {OFFICIAL_FOOTER.wbsUrl}
-                  </a>
-                  . Untuk verifikasi
-                </div>
-                <div>
-                  keaslian tanda tangan elektronik, silakan unggah dokumen pada laman{' '}
-                  <a
-                    href={OFFICIAL_FOOTER.tteUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-[#3366ee] underline"
-                  >
-                    {OFFICIAL_FOOTER.tteUrl}
-                  </a>
-                  {OFFICIAL_FOOTER.antiGratifikasiSuffix}
-                </div>
-              </div>
+              <img
+                src={footerGratifikasiUrl}
+                alt="Informasi layanan pengaduan dan verifikasi tanda tangan elektronik Kementerian Kesehatan"
+                className="mt-1 block h-auto w-full"
+              />
             </div>
           </article>
         </div>

@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import type { CellHookData, RowInput } from 'jspdf-autotable';
+import footerGratifikasiUrl from '../../assets/footer-gratifikasi.png';
 import kopUrl from '../../assets/kop-bbkk.png';
 import { OFFICIAL_FOOTER, TEMPLATE_TEXT } from '../../constants/templates';
 import type {
@@ -43,29 +44,33 @@ const FOOTER_DISCLAIMER_Y = 249;
 const FOOTER_SAFE_TOP_Y = 244;
 const TABLE_BOTTOM_MARGIN = 53;
 
-let cachedKopDataUrl: string | null = null;
+const assetDataUrlCache = new Map<string, string>();
 
-async function getKopDataUrl(): Promise<string> {
-  if (cachedKopDataUrl) return cachedKopDataUrl;
-  const response = await fetch(kopUrl);
+async function fetchAssetDataUrl(url: string, errorLabel: string): Promise<string> {
+  const cached = assetDataUrlCache.get(url);
+  if (cached) return cached;
+  const response = await fetch(url);
   const blob = await response.blob();
   const dataUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onloadend = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error('Gagal memuat aset kop surat'));
+    reader.onerror = () => reject(new Error(errorLabel));
     reader.readAsDataURL(blob);
   });
-  cachedKopDataUrl = dataUrl;
+  assetDataUrlCache.set(url, dataUrl);
   return dataUrl;
+}
+
+function getKopDataUrl(): Promise<string> {
+  return fetchAssetDataUrl(kopUrl, 'Gagal memuat aset kop surat');
+}
+
+function getFooterGratifikasiDataUrl(): Promise<string> {
+  return fetchAssetDataUrl(footerGratifikasiUrl, 'Gagal memuat aset gambar footer');
 }
 
 function drawKopBackground(doc: jsPDF, kopDataUrl: string): void {
   doc.addImage(kopDataUrl, 'PNG', KOP_X, 0, KOP_W, KOP_H, 'bbkk_kop', 'FAST');
-}
-
-interface StyledToken {
-  text: string;
-  url?: string;
 }
 
 interface TextSpan {
@@ -206,7 +211,12 @@ function drawWrappedSpans(
   return startY + lines.length * lineHeightMm;
 }
 
-function drawOfficialFooter(doc: jsPDF, marginLeft: number, marginRight: number): void {
+function drawOfficialFooter(
+  doc: jsPDF,
+  marginLeft: number,
+  marginRight: number,
+  footerDataUrl: string,
+): void {
   const contentW = A4_W - marginLeft - marginRight;
   const disclaimerY = FOOTER_DISCLAIMER_Y;
 
@@ -218,61 +228,18 @@ function drawOfficialFooter(doc: jsPDF, marginLeft: number, marginRight: number)
   doc.setFont('times', 'italic');
   doc.text(OFFICIAL_FOOTER.disclaimerEn, marginLeft, disclaimerY + 3.6);
 
-  // Match exact 3-line official footer wrap in Arial (Helvetica) 8pt
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
-  const spaceW = getSpaceWidth(doc);
-
-  const lines: StyledToken[][] = [
-    [
-      {
-        text: 'Kementerian Kesehatan tidak menerima suap dan/atau gratifikasi dalam bentuk apapun. Jika terdapat potensi suap',
-      },
-    ],
-    [
-      { text: 'atau gratifikasi silakan laporkan melalui HALO KEMENKES 1500567 dan ' },
-      { text: OFFICIAL_FOOTER.wbsUrl, url: OFFICIAL_FOOTER.wbsUrl },
-      { text: '. Untuk verifikasi' },
-    ],
-    [
-      { text: 'keaslian tanda tangan elektronik, silakan unggah dokumen pada laman ' },
-      { text: OFFICIAL_FOOTER.tteUrl, url: OFFICIAL_FOOTER.tteUrl },
-      { text: OFFICIAL_FOOTER.antiGratifikasiSuffix },
-    ],
-  ];
-
-  const padX = 2.4;
-  const lineH = 3.85;
-  const padTop = 4.5;
-  const padBottom = 2.4;
-  const boxY = disclaimerY + 5.6;
-  const boxH = padTop + (lines.length - 1) * lineH + padBottom;
-
-  doc.setDrawColor(102, 102, 102);
-  doc.setLineWidth(0.28);
-  doc.rect(marginLeft, boxY, contentW, boxH, 'S');
-
-  lines.forEach((line, lineIdx) => {
-    let cursorX = marginLeft + padX;
-    const baselineY = boxY + padTop + lineIdx * lineH;
-    for (const token of line) {
-      const trimmed = token.text.replace(/ +$/, '');
-      const trailingSpaces = token.text.length - trimmed.length;
-      const wordW = doc.getTextWidth(trimmed);
-      if (token.url) {
-        doc.setTextColor(51, 102, 238);
-        doc.text(trimmed, cursorX, baselineY);
-        doc.setDrawColor(51, 102, 238);
-        doc.setLineWidth(0.2);
-        doc.line(cursorX, baselineY + 0.55, cursorX + wordW, baselineY + 0.55);
-        doc.link(cursorX, baselineY - 2.9, wordW, 3.6, { url: token.url });
-      } else {
-        doc.setTextColor(102, 102, 102);
-        doc.text(trimmed, cursorX, baselineY);
-      }
-      cursorX += wordW + trailingSpaces * spaceW;
-    }
-  });
+  // Uploaded footer box image is 974x98px; scale proportionally to 16.00cm content width
+  const imgH = contentW * (98 / 974);
+  doc.addImage(
+    footerDataUrl,
+    'PNG',
+    marginLeft,
+    disclaimerY + 5.6,
+    contentW,
+    imgH,
+    'bbkk_footer_gratifikasi',
+    'FAST',
+  );
 
   doc.setDrawColor(0, 0, 0);
   doc.setTextColor(0, 0, 0);
@@ -306,15 +273,6 @@ function drawTitleAndNumber(
     doc.text(span.text, cursorX, titleY);
     cursorX += measureSpanText(doc, span.text, span.bold, span.italics);
   }
-
-  doc.setDrawColor(0, 0, 0);
-  doc.setLineWidth(0.35);
-  doc.line(
-    CONTENT_CENTER_X - titleW / 2,
-    titleY + 0.9,
-    CONTENT_CENTER_X + titleW / 2,
-    titleY + 0.9,
-  );
 
   doc.setFont('times', 'normal');
   doc.setFontSize(numPt);
@@ -1150,7 +1108,10 @@ function renderUsapAlat(doc: PdfWithAutoTable, data: UsapAlatFormData, kopDataUr
 }
 
 export async function generateLhuPdf(payload: AnyLhuPayload): Promise<Uint8Array> {
-  const kopDataUrl = await getKopDataUrl();
+  const [kopDataUrl, footerDataUrl] = await Promise.all([
+    getKopDataUrl(),
+    getFooterGratifikasiDataUrl(),
+  ]);
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',
@@ -1170,11 +1131,11 @@ export async function generateLhuPdf(payload: AnyLhuPayload): Promise<Uint8Array
     renderUsapAlat(doc, payload.data, kopDataUrl);
   }
 
-  // Draw official disclaimer + anti-gratifikasi Kemenkes box on EVERY page
+  // Draw official disclaimer + anti-gratifikasi Kemenkes footer box on EVERY page
   const totalPages = doc.getNumberOfPages();
   for (let page = 1; page <= totalPages; page++) {
     doc.setPage(page);
-    drawOfficialFooter(doc, MARGIN_LEFT, MARGIN_RIGHT);
+    drawOfficialFooter(doc, MARGIN_LEFT, MARGIN_RIGHT, footerDataUrl);
   }
 
   const arrayBuffer = doc.output('arraybuffer');

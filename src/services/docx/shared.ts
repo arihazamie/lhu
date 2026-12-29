@@ -1,7 +1,6 @@
 import {
   AlignmentType,
   BorderStyle,
-  ExternalHyperlink,
   Footer,
   Header,
   HorizontalPositionRelativeFrom,
@@ -13,10 +12,10 @@ import {
   TableLayoutType,
   TableRow,
   TextRun,
-  UnderlineType,
   VerticalPositionRelativeFrom,
   WidthType,
 } from 'docx';
+import footerGratifikasiUrl from '../../assets/footer-gratifikasi.png';
 import kopUrl from '../../assets/kop-bbkk.png';
 import { OFFICIAL_FOOTER } from '../../constants/templates';
 import type { SignatureFields } from '../../types/lhu';
@@ -53,13 +52,6 @@ export const THIN_BORDERS = {
   insideVertical: { style: BorderStyle.SINGLE, size: 4, color: '000000' },
 } as const;
 
-export const BOX_BORDERS = {
-  top: { style: BorderStyle.SINGLE, size: 6, color: '666666' },
-  bottom: { style: BorderStyle.SINGLE, size: 6, color: '666666' },
-  left: { style: BorderStyle.SINGLE, size: 6, color: '666666' },
-  right: { style: BorderStyle.SINGLE, size: 6, color: '666666' },
-} as const;
-
 export const HEADER_SHADING = {
   type: ShadingType.CLEAR,
   color: 'auto',
@@ -72,14 +64,24 @@ export const GROUP_SHADING = {
   fill: 'FAFAFA',
 } as const;
 
-let cachedKopBytes: Uint8Array | null = null;
+const assetBytesCache = new Map<string, Uint8Array>();
 
-export async function getKopImageBytes(): Promise<Uint8Array> {
-  if (cachedKopBytes) return cachedKopBytes;
-  const response = await fetch(kopUrl);
+async function fetchAssetBytes(url: string): Promise<Uint8Array> {
+  const cached = assetBytesCache.get(url);
+  if (cached) return cached;
+  const response = await fetch(url);
   const buffer = await response.arrayBuffer();
-  cachedKopBytes = new Uint8Array(buffer);
-  return cachedKopBytes;
+  const bytes = new Uint8Array(buffer);
+  assetBytesCache.set(url, bytes);
+  return bytes;
+}
+
+export function getKopImageBytes(): Promise<Uint8Array> {
+  return fetchAssetBytes(kopUrl);
+}
+
+export function getFooterGratifikasiBytes(): Promise<Uint8Array> {
+  return fetchAssetBytes(footerGratifikasiUrl);
 }
 
 export function run(
@@ -89,7 +91,6 @@ export function run(
     sizePt?: number;
     bold?: boolean;
     italics?: boolean;
-    underline?: boolean;
     color?: string;
   },
 ): TextRun {
@@ -100,7 +101,6 @@ export function run(
     bold: opts?.bold,
     italics: opts?.italics,
     color: opts?.color ?? '000000',
-    underline: opts?.underline ? { type: UnderlineType.SINGLE } : undefined,
   });
 }
 
@@ -137,7 +137,8 @@ export function createOfficialHeader(kopBytes: Uint8Array): Header {
   });
 }
 
-export function createOfficialFooter(): Footer {
+export function createOfficialFooter(footerBytes: Uint8Array): Footer {
+  // Embed uploaded 974x98 footer notice box scaled proportionally to 16.00cm content width
   return new Footer({
     children: [
       new Paragraph({
@@ -149,88 +150,17 @@ export function createOfficialFooter(): Footer {
           run(OFFICIAL_FOOTER.disclaimerEn, { sizePt: 8, italics: true, color: '595959' }),
         ],
       }),
-      new Table({
-        width: { size: A4_CONTENT_WIDTH_DXA, type: WidthType.DXA },
-        columnWidths: [A4_CONTENT_WIDTH_DXA],
-        indent: { size: 0, type: WidthType.DXA },
-        layout: TableLayoutType.FIXED,
-        borders: {
-          ...BOX_BORDERS,
-          insideHorizontal: { style: BorderStyle.NONE, size: 0, color: 'auto' },
-          insideVertical: { style: BorderStyle.NONE, size: 0, color: 'auto' },
-        },
-        rows: [
-          new TableRow({
-            cantSplit: true,
-            children: [
-              new TableCell({
-                width: { size: A4_CONTENT_WIDTH_DXA, type: WidthType.DXA },
-                margins: { top: 65, bottom: 65, left: 100, right: 100 },
-                children: [
-                  new Paragraph({
-                    alignment: AlignmentType.LEFT,
-                    spacing: { before: 0, after: 0, line: 240 },
-                    children: [
-                      run(
-                        'Kementerian Kesehatan tidak menerima suap dan/atau gratifikasi dalam bentuk apapun. Jika terdapat potensi suap',
-                        {
-                          font: 'Arial',
-                          sizePt: 8,
-                          color: '666666',
-                        },
-                      ),
-                      new TextRun({ break: 1 }),
-                      run('atau gratifikasi silakan laporkan melalui HALO KEMENKES 1500567 dan ', {
-                        font: 'Arial',
-                        sizePt: 8,
-                        color: '666666',
-                      }),
-                      new ExternalHyperlink({
-                        link: OFFICIAL_FOOTER.wbsUrl,
-                        children: [
-                          run(OFFICIAL_FOOTER.wbsUrl, {
-                            font: 'Arial',
-                            sizePt: 8,
-                            color: '3366EE',
-                            underline: true,
-                          }),
-                        ],
-                      }),
-                      run('. Untuk verifikasi', {
-                        font: 'Arial',
-                        sizePt: 8,
-                        color: '666666',
-                      }),
-                      new TextRun({ break: 1 }),
-                      run(
-                        'keaslian tanda tangan elektronik, silakan unggah dokumen pada laman ',
-                        {
-                          font: 'Arial',
-                          sizePt: 8,
-                          color: '666666',
-                        },
-                      ),
-                      new ExternalHyperlink({
-                        link: OFFICIAL_FOOTER.tteUrl,
-                        children: [
-                          run(OFFICIAL_FOOTER.tteUrl, {
-                            font: 'Arial',
-                            sizePt: 8,
-                            color: '3366EE',
-                            underline: true,
-                          }),
-                        ],
-                      }),
-                      run(OFFICIAL_FOOTER.antiGratifikasiSuffix, {
-                        font: 'Arial',
-                        sizePt: 8,
-                        color: '666666',
-                      }),
-                    ],
-                  }),
-                ],
-              }),
-            ],
+      new Paragraph({
+        alignment: AlignmentType.LEFT,
+        spacing: { before: 0, after: 0 },
+        children: [
+          new ImageRun({
+            type: 'png',
+            data: footerBytes,
+            transformation: {
+              width: 605,
+              height: 61,
+            },
           }),
         ],
       }),
@@ -250,14 +180,13 @@ export function createReportTitleParagraphs(
       alignment: AlignmentType.CENTER,
       spacing: { before: 240, after: compact ? 20 : 40 },
       children: [
-        run('LAPORAN HASIL UJI (', { sizePt: titlePt, bold: true, underline: true }),
+        run('LAPORAN HASIL UJI (', { sizePt: titlePt, bold: true }),
         run('TEST REPORT', {
           sizePt: titlePt,
           bold: true,
           italics: true,
-          underline: true,
         }),
-        run(withAsterisk ? ')*' : ')', { sizePt: titlePt, bold: true, underline: true }),
+        run(withAsterisk ? ')*' : ')', { sizePt: titlePt, bold: true }),
       ],
     }),
     new Paragraph({

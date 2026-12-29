@@ -39,6 +39,7 @@ import {
   createOfficialHeader,
   createReportTitleParagraphs,
   createSignatureTable,
+  getFooterGratifikasiBytes,
   getKopImageBytes,
   makeCell,
   multilineParagraphs,
@@ -887,7 +888,10 @@ function buildUsapAlatChildren(data: UsapAlatFormData): (Paragraph | Table)[] {
 }
 
 export async function generateLhuDocx(payload: AnyLhuPayload): Promise<Uint8Array> {
-  const kopBytes = await getKopImageBytes();
+  const [kopBytes, footerBytes] = await Promise.all([
+    getKopImageBytes(),
+    getFooterGratifikasiBytes(),
+  ]);
   const isKimia = payload.type === 'kimia_air' || payload.type === 'fisika_air';
 
   let children: (Paragraph | Table)[];
@@ -925,7 +929,7 @@ export async function generateLhuDocx(payload: AnyLhuPayload): Promise<Uint8Arra
           default: createOfficialHeader(kopBytes),
         },
         footers: {
-          default: createOfficialFooter(),
+          default: createOfficialFooter(footerBytes),
         },
         children,
       },

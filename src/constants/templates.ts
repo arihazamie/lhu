@@ -21,9 +21,6 @@ export const OFFICIAL_FOOTER = {
     '*Dilarang menggandakan sebagian isi hasil uji kecuali sepenuhnya tanpa izin tertulis dari Laboratorium.',
   disclaimerEn:
     '*The Test Report shall not be reproduced except in full, without written approval of the laboratory.',
-  wbsUrl: 'https://wbs.kemkes.go.id',
-  tteUrl: 'https://tte.komdigi.go.id/verifyPDF',
-  antiGratifikasiSuffix: '.',
 } as const;
 
 export const REPORT_TABS: ReadonlyArray<{
