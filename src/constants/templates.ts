@@ -31,32 +31,32 @@ export const REPORT_TABS: ReadonlyArray<{
   label: string;
   shortDesc: string;
 }> = [
-  {
-    id: 'air_minum',
-    label: 'Air Minum',
-    shortDesc: 'Mikrobiologi Air Minum (SNI ISO 9308-1:2010)',
-  },
-  {
-    id: 'kimia_air',
-    label: 'Kimia Air',
-    shortDesc: 'Fisika & Kimia Anorganik Air (Permenkes No. 2/2023)',
-  },
-  {
-    id: 'fisika_air',
-    label: 'Fisika Air',
-    shortDesc: 'Fisika Air Lapangan (Permenkes No. 2/2023)',
-  },
-  {
-    id: 'makanan',
-    label: 'Makanan',
-    shortDesc: 'Mikrobiologi Makanan (ISO 16649-2:2001)',
-  },
-  {
-    id: 'usap_alat',
-    label: 'Usap Alat',
-    shortDesc: 'Usap Alat Makan (SNI ISO 18593:2018)',
-  },
-];
+    {
+      id: 'air_minum',
+      label: 'Air Minum',
+      shortDesc: 'Mikrobiologi Air Minum (SNI ISO 9308-1:2010)',
+    },
+    {
+      id: 'kimia_air',
+      label: 'Kimia Air',
+      shortDesc: 'Fisika & Kimia Anorganik Air (Permenkes No. 2/2023)',
+    },
+    {
+      id: 'fisika_air',
+      label: 'Fisika Air',
+      shortDesc: 'Fisika Air Lapangan (Permenkes No. 2/2023)',
+    },
+    {
+      id: 'makanan',
+      label: 'Makanan',
+      shortDesc: 'Mikrobiologi Makanan (ISO 16649-2:2001)',
+    },
+    {
+      id: 'usap_alat',
+      label: 'Usap Alat',
+      shortDesc: 'Usap Alat Makan (SNI ISO 18593:2018)',
+    },
+  ];
 
 export const INDONESIAN_MONTHS = [
   'Januari',
@@ -120,11 +120,9 @@ export const TEMPLATE_TEXT = {
       'Permenkes No.02 Tahun 2023 Tentang Peraturan Pelaksanaan Peraturan Pemerintah Nomor 66 Tahun 2014 Tentang Kesehatan Lingkungan',
     methodPrefix: 'Metode pengujian (',
     methodTestEn: 'methods of testing',
-    methodBodyBeforeItalic:
-      ') ISO 16649-2: 2001 Microbiology of food and animal feeding stuffs – Horizontal method for the enumeration of β-glucuronidase positive ',
-    methodItalic: 'Escherichia coli',
-    methodSuffix:
-      ' – Part 2: Colony-count technique at 44°C using 5-bromo-4-chloro-3-indolyl-β-D-glucuronide',
+    methodBodyBeforeItalic: ') ISO 16649-2: 2001 ',
+    methodEnglishTitle:
+      'Microbiology of food and animal feeding stuffs – Horizontal method for the enumeration of β-glucuronidase positive Escherichia coli – Part 2: Colony-count technique at 44°C using 5-bromo-4-chloro-3-indolyl-β-D-glucuronide',
     noteId: 'Hasil pemeriksaan sesuai dengan sampel yang diambil dan diterima',
     noteEn:
       '(The results of the examination in accordance with the samples taken/received)',
@@ -136,8 +134,9 @@ export const TEMPLATE_TEXT = {
     methodInfoEn: 'information',
     methodMid: '): Metode pengujian (',
     methodTestEn: 'methods of testing',
-    methodBody:
-      ') SNI ISO 18593:2018, Microbiology of the food chain – Horizontal methods for surface sampling',
+    methodBodyPrefix: ') SNI ISO 18593:2018, ',
+    methodEnglishTitle:
+      'Microbiology of the food chain – Horizontal methods for surface sampling',
     noteId: 'Hasil pemeriksaan sesuai dengan sampel yang diambil/diterima',
     noteEn:
       '(The results of the examination in accordance with the samples taken/received)',

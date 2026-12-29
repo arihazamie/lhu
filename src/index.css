@@ -400,6 +400,11 @@
   font-family: "Times New Roman", Tinos, Times, Georgia, serif;
 }
 
+@page {
+  size: A4 portrait;
+  margin: 0;
+}
+
 @media print {
   .no-print {
     display: none !important;
@@ -428,8 +433,12 @@
   }
 
   .print-paper {
+    width: 210mm !important;
+    min-height: 297mm !important;
     transform: none !important;
     box-shadow: none !important;
     margin: 0 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }

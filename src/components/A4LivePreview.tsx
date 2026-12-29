@@ -10,6 +10,7 @@ import {
   formatResultWithUnit,
   formatShortDateWithTime,
   getSignatureLines,
+  normalizeAbbreviationDots,
   normalizeDecimalComma,
 } from '../utils/formatters';
 
@@ -17,9 +18,10 @@ interface A4LivePreviewProps {
   payload: AnyLhuPayload;
 }
 
-// A4 at 96 DPI: 794px x 1123px
-const PAGE_WIDTH = 794;
-const PAGE_MIN_HEIGHT = 1123;
+// Physical A4 dimensions at CSS 96 DPI (1 inch = 25.4mm) for zoom wrapper scaling
+const MM_TO_PX = 96 / 25.4;
+const PAGE_WIDTH_PX = 210 * MM_TO_PX;
+const PAGE_MIN_HEIGHT_PX = 297 * MM_TO_PX;
 const MIN_ZOOM = 0.4;
 const MAX_ZOOM = 1.2;
 const ZOOM_STEP = 0.08;
@@ -52,7 +54,7 @@ function SignatureBlockPreview({
         ) : (
           <div className={compact ? 'h-9' : 'h-12'} />
         )}
-        <div className="-ml-[3pt]">{nameLine || '\u00A0'}</div>
+        <div className="-ml-[3pt] font-bold">{nameLine || '\u00A0'}</div>
       </div>
     </div>
   );
@@ -74,7 +76,10 @@ function MultilineText({ text, fallback = '' }: { text: string; fallback?: strin
 
 export function A4LivePreview({ payload }: A4LivePreviewProps) {
   const [zoom, setZoom] = useState(0.72);
-  const [paperHeight, setPaperHeight] = useState(PAGE_MIN_HEIGHT);
+  const [paperSize, setPaperSize] = useState({
+    width: PAGE_WIDTH_PX,
+    height: PAGE_MIN_HEIGHT_PX,
+  });
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const paperRef = useRef<HTMLElement | null>(null);
 
@@ -84,19 +89,20 @@ export function A4LivePreview({ payload }: A4LivePreviewProps) {
     isKimia ? 'title' : 'upper',
   );
 
-  // Keep scaled wrapper height synced when Kimia Air grows beyond 1 page
+  // Keep scaled wrapper dimensions synced with exact 210mm x 297mm sheet layout
   useEffect(() => {
     const el = paperRef.current;
     if (!el) return;
 
-    const syncHeight = () => {
-      const measured = el.offsetHeight;
-      if (measured > 0) setPaperHeight(measured);
+    const syncDimensions = () => {
+      if (el.offsetWidth > 0 && el.offsetHeight > 0) {
+        setPaperSize({ width: el.offsetWidth, height: el.offsetHeight });
+      }
     };
 
-    syncHeight();
+    syncDimensions();
     if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(syncHeight);
+    const observer = new ResizeObserver(syncDimensions);
     observer.observe(el);
     return () => observer.disconnect();
   }, [payload]);
@@ -112,11 +118,11 @@ export function A4LivePreview({ payload }: A4LivePreviewProps) {
     const container = scrollRef.current;
     if (!container) return;
     const availableWidth = Math.max(320, container.clientWidth - 48);
-    const computed = Number((availableWidth / PAGE_WIDTH).toFixed(2));
+    const computed = Number((availableWidth / paperSize.width).toFixed(2));
     setZoom(Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, computed)));
   };
 
-  const estimatedPages = Math.max(1, Math.ceil((paperHeight - 24) / PAGE_MIN_HEIGHT));
+  const estimatedPages = Math.max(1, Math.ceil((paperSize.height - 24) / PAGE_MIN_HEIGHT_PX));
 
   return (
     <div className="print-stage flex h-full flex-col bg-[var(--desk)]">
@@ -179,44 +185,42 @@ export function A4LivePreview({ payload }: A4LivePreviewProps) {
         <div
           className="print-sheet-wrap mx-auto"
           style={{
-            width: `${Math.round(PAGE_WIDTH * zoom)}px`,
-            height: `${Math.ceil(paperHeight * zoom)}px`,
+            width: `${Math.round(paperSize.width * zoom)}px`,
+            height: `${Math.ceil(paperSize.height * zoom)}px`,
           }}
         >
           <article
             ref={paperRef}
             className="a4-preview-font print-paper relative flex flex-col justify-between bg-white text-black"
             style={{
-              width: `${PAGE_WIDTH}px`,
-              minHeight: `${PAGE_MIN_HEIGHT}px`,
+              width: '210mm',
+              minHeight: '297mm',
               transform: `scale(${zoom})`,
               transformOrigin: 'top left',
               boxShadow: '0 1px 3px rgba(0,0,0,0.12), 0 12px 32px rgba(0,0,0,0.10)',
               backgroundImage: `url(${kopUrl})`,
-              backgroundSize: `${Math.round(PAGE_WIDTH * 0.9)}px ${Math.round(PAGE_MIN_HEIGHT * 0.9)}px`,
+              backgroundSize: '177.32mm 250.78mm',
               backgroundRepeat: 'no-repeat',
-              backgroundPosition: 'top center',
-              paddingTop: isKimia ? '162px' : '173px',
-              paddingLeft: '113px', // 3cm official left margin
-              paddingRight: '76px', // 2cm official right margin
-              paddingBottom: '84px',
+              backgroundPosition: '21.69mm 0mm',
+              paddingTop: isKimia ? '43mm' : '46mm',
+              paddingLeft: '3cm',
+              paddingRight: '2cm',
+              paddingBottom: '22mm',
             }}
           >
             <div>
               {/* Title & Letter Number */}
               <div className="mt-[16px] text-center">
                 <div
-                  className={`font-bold underline decoration-1 underline-offset-2 ${
-                    isKimia ? 'text-[12.5pt]' : 'text-[13.5pt]'
-                  }`}
+                  className={`font-bold underline decoration-1 underline-offset-2 ${isKimia ? 'text-[12.5pt]' : 'text-[13.5pt]'
+                    }`}
                 >
                   LAPORAN HASIL UJI (<span className="italic">TEST REPORT</span>)
                   {!isKimia && '*'}
                 </div>
                 <div
-                  className={`mt-0.5 mb-[16px] whitespace-pre ${
-                    isKimia ? 'text-[10.5pt]' : 'text-[11pt]'
-                  }`}
+                  className={`mt-0.5 mb-[16px] whitespace-pre ${isKimia ? 'text-[10.5pt]' : 'text-[11pt]'
+                    }`}
                 >
                   {letterNumberText}
                 </div>
@@ -228,40 +232,37 @@ export function A4LivePreview({ payload }: A4LivePreviewProps) {
                   <table className="w-full border-collapse leading-[1.35]">
                     <tbody>
                       <tr>
-                        <td className="w-[45%] py-0.5">
+                        <td className="w-[35%] py-0.5">
                           Jenis Sampel (<span className="italic">Sample types</span>)
                         </td>
-                        <td className="w-4 text-center">:</td>
-                        <td>{payload.data.jenisSampel}</td>
+                        <td className="w-2.5 text-left">:</td>
+                        <td>{normalizeAbbreviationDots(payload.data.jenisSampel)}</td>
                       </tr>
                       <tr>
                         <td className="py-0.5">
                           Berasal dari (<span className="italic">Derived from</span>)
                         </td>
-                        <td className="text-center">:</td>
-                        <td>{payload.data.berasalDari}</td>
+                        <td className="text-left">:</td>
+                        <td>{normalizeAbbreviationDots(payload.data.berasalDari)}</td>
                       </tr>
                       <tr>
                         <td className="py-0.5">
                           Diambil/dikirim oleh (<span className="italic">Taken/sent by</span>)
                         </td>
-                        <td className="text-center">:</td>
-                        <td>{payload.data.petugas}</td>
+                        <td className="text-left">:</td>
+                        <td>{normalizeAbbreviationDots(payload.data.petugas)}</td>
                       </tr>
                       <tr>
                         <td className="py-0.5">
                           Diterima tanggal (<span className="italic">Received on</span>)
                         </td>
-                        <td className="text-center">:</td>
+                        <td className="text-left">:</td>
                         <td>{formatIndonesianLongDate(payload.data.diterimaTanggalIso)}</td>
                       </tr>
                       <tr>
-                        <td className="py-0.5">
-                          Hasil uji sebagai berikut (
-                          <span className="italic">Results as follow</span>)
+                        <td colSpan={3} className="py-0.5">
+                          Hasil uji sebagai berikut (<span className="italic">Results as follow</span>):
                         </td>
-                        <td className="text-center">:</td>
-                        <td />
                       </tr>
                     </tbody>
                   </table>
@@ -288,7 +289,7 @@ export function A4LivePreview({ payload }: A4LivePreviewProps) {
                           className="w-[25%] border border-black p-1.5 text-[8.5pt] font-normal"
                         >
                           <div className="font-bold">
-                            Baku Mutu (<span className="italic">Requirements</span>) :
+                            Baku Mutu (<span className="italic">Requirements</span>):
                           </div>
                           {TEMPLATE_TEXT.airMinum.bakuMutuHeader}
                         </th>
@@ -303,7 +304,7 @@ export function A4LivePreview({ payload }: A4LivePreviewProps) {
                     <tbody>
                       <tr>
                         <td className="border border-black p-2.5">
-                          <MultilineText text={payload.data.titikPengambilan} />
+                          <MultilineText text={normalizeAbbreviationDots(payload.data.titikPengambilan)} />
                         </td>
                         <td className="border border-black p-2.5">
                           <MultilineText
@@ -357,31 +358,31 @@ export function A4LivePreview({ payload }: A4LivePreviewProps) {
                   <table className="w-full border-collapse leading-[1.18]">
                     <tbody>
                       <tr>
-                        <td className="w-[27%] py-[0.5px]">Jenis air</td>
-                        <td className="w-4 text-center">:</td>
-                        <td>{payload.data.jenisAir}</td>
+                        <td className="w-[19%] py-[0.5px]">Jenis air</td>
+                        <td className="w-2.5 text-left">:</td>
+                        <td>{normalizeAbbreviationDots(payload.data.jenisAir)}</td>
                       </tr>
                       <tr>
                         <td className="py-[0.5px]">Berasal dari</td>
-                        <td className="text-center">:</td>
-                        <td>{payload.data.berasalDari}</td>
+                        <td className="text-left">:</td>
+                        <td>{normalizeAbbreviationDots(payload.data.berasalDari)}</td>
                       </tr>
                       <tr>
                         <td className="py-[0.5px]">Petugas</td>
-                        <td className="text-center">:</td>
-                        <td>{payload.data.petugas}</td>
+                        <td className="text-left">:</td>
+                        <td>{normalizeAbbreviationDots(payload.data.petugas)}</td>
                       </tr>
                       <tr>
                         <td className="py-[0.5px]">Diambil/diterima tgl.</td>
-                        <td className="text-center">:</td>
+                        <td className="text-left">:</td>
                         <td>
                           {formatIndonesianLongDate(payload.data.diambilDiterimaTanggalIso)}
                         </td>
                       </tr>
                       <tr>
                         <td className="py-[0.5px]">Lokasi pengambilan</td>
-                        <td className="text-center">:</td>
-                        <td>{payload.data.lokasiPengambilan}</td>
+                        <td className="text-left">:</td>
+                        <td>{normalizeAbbreviationDots(payload.data.lokasiPengambilan)}</td>
                       </tr>
                     </tbody>
                   </table>
@@ -420,8 +421,8 @@ export function A4LivePreview({ payload }: A4LivePreviewProps) {
                   <div className="mt-1.5 text-[8.7pt] leading-[1.2]">
                     <div>{TEMPLATE_TEXT.kimiaAir.noteId}</div>
                     <div>
-                      <span className="font-bold">Kesimpulan : </span>
-                      {payload.data.kesimpulan}
+                      <span className="font-bold">Kesimpulan: </span>
+                      {normalizeAbbreviationDots(payload.data.kesimpulan)}
                     </div>
                   </div>
                   <SignatureBlockPreview sig={payload.data.signature} compact />
@@ -433,31 +434,31 @@ export function A4LivePreview({ payload }: A4LivePreviewProps) {
                   <table className="w-full border-collapse leading-[1.35]">
                     <tbody>
                       <tr>
-                        <td className="w-[41%] py-0.5">
+                        <td className="w-[30%] py-0.5">
                           Jenis Sampel (<span className="italic">Sample types</span>)
                         </td>
-                        <td className="w-4 text-center">:</td>
-                        <td>{payload.data.jenisSampel}</td>
+                        <td className="w-2.5 text-left">:</td>
+                        <td>{normalizeAbbreviationDots(payload.data.jenisSampel)}</td>
                       </tr>
                       <tr>
                         <td className="py-0.5">
                           Berasal dari (<span className="italic">Derived from</span>)
                         </td>
-                        <td className="text-center">:</td>
-                        <td>{payload.data.berasalDari}</td>
+                        <td className="text-left">:</td>
+                        <td>{normalizeAbbreviationDots(payload.data.berasalDari)}</td>
                       </tr>
                       <tr>
                         <td className="py-0.5">
                           Petugas (<span className="italic">Officer</span>)
                         </td>
-                        <td className="text-center">:</td>
-                        <td>{payload.data.petugas}</td>
+                        <td className="text-left">:</td>
+                        <td>{normalizeAbbreviationDots(payload.data.petugas)}</td>
                       </tr>
                       <tr>
                         <td className="py-0.5">
                           Diterima tanggal (<span className="italic">Received on</span>)
                         </td>
-                        <td className="text-center">:</td>
+                        <td className="text-left">:</td>
                         <td>{formatIndonesianLongDate(payload.data.diterimaTanggalIso)}</td>
                       </tr>
                     </tbody>
@@ -487,7 +488,7 @@ export function A4LivePreview({ payload }: A4LivePreviewProps) {
                           className="w-[25%] border border-black p-1.5 text-[8.5pt] font-normal"
                         >
                           <div className="font-bold">
-                            Baku Mutu (<span className="italic">Quality Standard</span>) :
+                            Baku Mutu (<span className="italic">Quality Standard</span>):
                           </div>
                           {TEMPLATE_TEXT.makanan.bakuMutuHeader}
                         </th>
@@ -504,8 +505,8 @@ export function A4LivePreview({ payload }: A4LivePreviewProps) {
                         <td className="border border-black p-2.5">
                           <MultilineText
                             text={formatQuotedSampleCell(
-                              payload.data.jenisMakanan,
-                              payload.data.titikPengambilan,
+                              normalizeAbbreviationDots(payload.data.jenisMakanan),
+                              normalizeAbbreviationDots(payload.data.titikPengambilan),
                             )}
                           />
                         </td>
@@ -540,8 +541,7 @@ export function A4LivePreview({ payload }: A4LivePreviewProps) {
                     {TEMPLATE_TEXT.makanan.methodPrefix}
                     <span className="italic">{TEMPLATE_TEXT.makanan.methodTestEn}</span>
                     {TEMPLATE_TEXT.makanan.methodBodyBeforeItalic}
-                    <span className="italic">{TEMPLATE_TEXT.makanan.methodItalic}</span>
-                    {TEMPLATE_TEXT.makanan.methodSuffix}
+                    <span className="italic">{TEMPLATE_TEXT.makanan.methodEnglishTitle}</span>
                   </p>
                   <p className="mt-2 text-[10pt] leading-[1.35]">
                     {TEMPLATE_TEXT.makanan.noteId}
@@ -557,31 +557,31 @@ export function A4LivePreview({ payload }: A4LivePreviewProps) {
                   <table className="w-full border-collapse leading-[1.35]">
                     <tbody>
                       <tr>
-                        <td className="w-[41%] py-0.5">
+                        <td className="w-[30%] py-0.5">
                           Jenis Sampel (<span className="italic">Sample types</span>)
                         </td>
-                        <td className="w-4 text-center">:</td>
-                        <td>{payload.data.jenisSampel}</td>
+                        <td className="w-2.5 text-left">:</td>
+                        <td>{normalizeAbbreviationDots(payload.data.jenisSampel)}</td>
                       </tr>
                       <tr>
                         <td className="py-0.5">
                           Berasal dari (<span className="italic">Derived from</span>)
                         </td>
-                        <td className="text-center">:</td>
-                        <td>{payload.data.berasalDari}</td>
+                        <td className="text-left">:</td>
+                        <td>{normalizeAbbreviationDots(payload.data.berasalDari)}</td>
                       </tr>
                       <tr>
                         <td className="py-0.5">
                           Petugas (<span className="italic">Officer</span>)
                         </td>
-                        <td className="text-center">:</td>
-                        <td>{payload.data.petugas}</td>
+                        <td className="text-left">:</td>
+                        <td>{normalizeAbbreviationDots(payload.data.petugas)}</td>
                       </tr>
                       <tr>
                         <td className="py-0.5">
                           Diterima tanggal (<span className="italic">Received on</span>)
                         </td>
-                        <td className="text-center">:</td>
+                        <td className="text-left">:</td>
                         <td>{formatIndonesianLongDate(payload.data.diterimaTanggalIso)}</td>
                       </tr>
                     </tbody>
@@ -609,7 +609,7 @@ export function A4LivePreview({ payload }: A4LivePreviewProps) {
                         </th>
                         <th className="w-[27%] border border-black p-1.5 text-[8.5pt] font-normal">
                           <div className="font-bold">
-                            Baku Mutu (<span className="italic">Quality Standard</span>) :
+                            Baku Mutu (<span className="italic">Quality Standard</span>):
                           </div>
                           {TEMPLATE_TEXT.usapAlat.bakuMutuHeader}
                         </th>
@@ -620,8 +620,8 @@ export function A4LivePreview({ payload }: A4LivePreviewProps) {
                         <td className="border border-black p-2.5">
                           <MultilineText
                             text={formatQuotedSampleCell(
-                              payload.data.jenisAlat,
-                              payload.data.titikPengambilan,
+                              normalizeAbbreviationDots(payload.data.jenisAlat),
+                              normalizeAbbreviationDots(payload.data.titikPengambilan),
                             )}
                           />
                         </td>
@@ -654,7 +654,8 @@ export function A4LivePreview({ payload }: A4LivePreviewProps) {
                     <span className="italic">{TEMPLATE_TEXT.usapAlat.methodInfoEn}</span>
                     {TEMPLATE_TEXT.usapAlat.methodMid}
                     <span className="italic">{TEMPLATE_TEXT.usapAlat.methodTestEn}</span>
-                    {TEMPLATE_TEXT.usapAlat.methodBody}
+                    {TEMPLATE_TEXT.usapAlat.methodBodyPrefix}
+                    <span className="italic">{TEMPLATE_TEXT.usapAlat.methodEnglishTitle}</span>
                   </p>
                   <p className="mt-2 text-[10pt] leading-[1.35]">
                     {TEMPLATE_TEXT.usapAlat.noteId}
@@ -668,11 +669,11 @@ export function A4LivePreview({ payload }: A4LivePreviewProps) {
 
             {/* Official Footer (Disclaimer + Anti-Gratifikasi Box) */}
             <div className={isKimia ? 'mt-4 pt-1' : 'mt-6 pt-2'}>
-              <div className="text-[8.5pt] leading-[1.25] text-[#595959]">
+              <div className="text-[8pt] leading-[1.25] text-[#595959]">
                 <div>{OFFICIAL_FOOTER.disclaimerId}</div>
                 <div className="italic">{OFFICIAL_FOOTER.disclaimerEn}</div>
               </div>
-              <div className="mt-1 border border-[#666666] px-[8px] py-[5px] text-left font-['Arial',Helvetica,sans-serif] text-[8.1pt] leading-[1.35] text-[#666666]">
+              <div className="mt-1 border border-[#666666] px-[8px] py-[5px] text-left font-['Arial',Helvetica,sans-serif] text-[8pt] leading-[1.35] text-[#666666]">
                 <div>
                   Kementerian Kesehatan tidak menerima suap dan/atau gratifikasi dalam bentuk
                   apapun. Jika terdapat potensi suap
@@ -743,7 +744,9 @@ function FragmentGroupPreview({
       {group.parameters.map((param, idx) => (
         <tr key={param.id}>
           <td className="border border-black px-1 py-[1.5px] text-center">{idx + 1}.</td>
-          <td className="border border-black px-1.5 py-[1.5px] text-[8.4pt]">{param.name}</td>
+          <td className="border border-black px-1.5 py-[1.5px] text-[8.4pt]">
+            {normalizeAbbreviationDots(param.name)}
+          </td>
           <td className="border border-black px-1 py-[1.5px] text-center">{param.unit}</td>
           <td className="border border-black px-1 py-[1.5px] text-center">{param.maxLimit}</td>
           <td className="border border-black px-1 py-[1.5px] text-center text-[7.3pt]">
@@ -752,7 +755,9 @@ function FragmentGroupPreview({
           <td className="border border-black px-1 py-[1.5px] text-center">
             {normalizeDecimalComma(param.result)}
           </td>
-          <td className="border border-black px-1 py-[1.5px] text-[7.3pt]">{param.note}</td>
+          <td className="border border-black px-1 py-[1.5px] text-[7.3pt]">
+            {normalizeAbbreviationDots(param.note)}
+          </td>
         </tr>
       ))}
     </>

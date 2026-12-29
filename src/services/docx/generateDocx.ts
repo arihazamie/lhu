@@ -4,6 +4,7 @@ import {
   Packer,
   Paragraph,
   Table,
+  TableLayoutType,
   TableRow,
   TextRun,
   WidthType,
@@ -22,9 +23,13 @@ import {
   formatQuotedSampleCell,
   formatResultWithUnit,
   formatShortDateWithTime,
+  normalizeAbbreviationDots,
   normalizeDecimalComma,
 } from '../../utils/formatters';
 import {
+  A4_CONTENT_WIDTH_DXA,
+  A4_MARGIN_LEFT_DXA,
+  A4_MARGIN_RIGHT_DXA,
   A4_PAGE_SIZE,
   GROUP_SHADING,
   HEADER_SHADING,
@@ -40,8 +45,7 @@ import {
   run,
 } from './shared';
 
-// Official A4 content width: 210mm - 30mm(left) - 20mm(right) = 160mm (9071 dxa)
-const CONTENT_WIDTH = 9071;
+const CONTENT_WIDTH = A4_CONTENT_WIDTH_DXA;
 
 function buildAirMinumChildren(data: AirMinumFormData): (Paragraph | Table)[] {
   const takenLine = formatShortDateWithTime(data.diambilTanggalIso, data.diambilJam);
@@ -53,6 +57,8 @@ function buildAirMinumChildren(data: AirMinumFormData): (Paragraph | Table)[] {
   const resultTable = new Table({
     width: { size: CONTENT_WIDTH, type: WidthType.DXA },
     columnWidths: [...colW],
+    indent: { size: 0, type: WidthType.DXA },
+    layout: TableLayoutType.FIXED,
     borders: THIN_BORDERS,
     rows: [
       new TableRow({
@@ -122,7 +128,7 @@ function buildAirMinumChildren(data: AirMinumFormData): (Paragraph | Table)[] {
                 children: [
                   run('Baku Mutu (', { sizePt: 9, bold: true }),
                   run('Requirements', { sizePt: 9, bold: true, italics: true }),
-                  run(') :', { sizePt: 9, bold: true }),
+                  run('):', { sizePt: 9, bold: true }),
                 ],
               }),
               new Paragraph({
@@ -165,7 +171,9 @@ function buildAirMinumChildren(data: AirMinumFormData): (Paragraph | Table)[] {
           makeCell({
             widthDxa: colW[0],
             padV: 110,
-            children: multilineParagraphs(data.titikPengambilan, { sizePt: 10 }),
+            children: multilineParagraphs(normalizeAbbreviationDots(data.titikPengambilan), {
+              sizePt: 10,
+            }),
           }),
           makeCell({
             widthDxa: colW[1],
@@ -203,24 +211,38 @@ function buildAirMinumChildren(data: AirMinumFormData): (Paragraph | Table)[] {
     ...createReportTitleParagraphs(formatLetterNumber(data.letterNumber, 'upper'), true),
     createMetadataTable(
       [
-        { label: 'Jenis Sampel', italicPart: 'Sample types', value: data.jenisSampel },
-        { label: 'Berasal dari', italicPart: 'Derived from', value: data.berasalDari },
+        {
+          label: 'Jenis Sampel',
+          italicPart: 'Sample types',
+          value: normalizeAbbreviationDots(data.jenisSampel),
+        },
+        {
+          label: 'Berasal dari',
+          italicPart: 'Derived from',
+          value: normalizeAbbreviationDots(data.berasalDari),
+        },
         {
           label: 'Diambil/dikirim oleh',
           italicPart: 'Taken/sent by',
-          value: data.petugas,
+          value: normalizeAbbreviationDots(data.petugas),
         },
         {
           label: 'Diterima tanggal',
           italicPart: 'Received on',
           value: formatIndonesianLongDate(data.diterimaTanggalIso),
         },
-        { label: 'Hasil uji sebagai berikut', italicPart: 'Results as follow', value: '' },
       ],
-      [4100, 280, CONTENT_WIDTH - 4380],
+      [3160, 160, CONTENT_WIDTH - 3320],
       10,
     ),
-    new Paragraph({ spacing: { before: 100, after: 0 }, children: [] }),
+    new Paragraph({
+      spacing: { before: 40, after: 80, line: 240 },
+      children: [
+        run('Hasil uji sebagai berikut (', { sizePt: 10 }),
+        run('Results as follow', { sizePt: 10, italics: true }),
+        run('):', { sizePt: 10 }),
+      ],
+    }),
     resultTable,
     new Paragraph({
       spacing: { before: 160, after: 100, line: 240 },
@@ -365,7 +387,7 @@ function buildKimiaAirChildren(data: KimiaAirFormData): (Paragraph | Table)[] {
               widthDxa: colW[1],
               padV: 14,
               padH: 45,
-              children: multilineParagraphs(param.name, {
+              children: multilineParagraphs(normalizeAbbreviationDots(param.name), {
                 sizePt: 8.5,
                 alignment: AlignmentType.LEFT,
               }),
@@ -398,7 +420,7 @@ function buildKimiaAirChildren(data: KimiaAirFormData): (Paragraph | Table)[] {
               widthDxa: colW[6],
               padV: 14,
               padH: 40,
-              children: multilineParagraphs(param.note, {
+              children: multilineParagraphs(normalizeAbbreviationDots(param.note), {
                 sizePt: 7.3,
                 alignment: AlignmentType.LEFT,
               }),
@@ -412,6 +434,8 @@ function buildKimiaAirChildren(data: KimiaAirFormData): (Paragraph | Table)[] {
   const resultTable = new Table({
     width: { size: CONTENT_WIDTH, type: WidthType.DXA },
     columnWidths: [...colW],
+    indent: { size: 0, type: WidthType.DXA },
+    layout: TableLayoutType.FIXED,
     borders: THIN_BORDERS,
     rows: tableRows,
   });
@@ -421,16 +445,19 @@ function buildKimiaAirChildren(data: KimiaAirFormData): (Paragraph | Table)[] {
     ...createReportTitleParagraphs(formatLetterNumber(data.letterNumber, 'title'), false, true),
     createMetadataTable(
       [
-        { label: 'Jenis air', value: data.jenisAir },
-        { label: 'Berasal dari', value: data.berasalDari },
-        { label: 'Petugas', value: data.petugas },
+        { label: 'Jenis air', value: normalizeAbbreviationDots(data.jenisAir) },
+        { label: 'Berasal dari', value: normalizeAbbreviationDots(data.berasalDari) },
+        { label: 'Petugas', value: normalizeAbbreviationDots(data.petugas) },
         {
           label: 'Diambil/diterima tgl.',
           value: formatIndonesianLongDate(data.diambilDiterimaTanggalIso),
         },
-        { label: 'Lokasi pengambilan', value: data.lokasiPengambilan },
+        {
+          label: 'Lokasi pengambilan',
+          value: normalizeAbbreviationDots(data.lokasiPengambilan),
+        },
       ],
-      [2450, 240, CONTENT_WIDTH - 2690],
+      [1720, 150, CONTENT_WIDTH - 1870],
       9,
       true,
     ),
@@ -451,8 +478,8 @@ function buildKimiaAirChildren(data: KimiaAirFormData): (Paragraph | Table)[] {
       children: [
         run(t.noteId, { sizePt: 8.7 }),
         new TextRun({ break: 1 }),
-        run('Kesimpulan : ', { sizePt: 8.7, bold: true }),
-        run(data.kesimpulan, { sizePt: 8.7 }),
+        run('Kesimpulan: ', { sizePt: 8.7, bold: true }),
+        run(normalizeAbbreviationDots(data.kesimpulan), { sizePt: 8.7 }),
       ],
     }),
     createSignatureTable(data.signature, CONTENT_WIDTH, 9.5, true),
@@ -460,7 +487,10 @@ function buildKimiaAirChildren(data: KimiaAirFormData): (Paragraph | Table)[] {
 }
 
 function buildMakananChildren(data: MakananFormData): (Paragraph | Table)[] {
-  const sampleCell = formatQuotedSampleCell(data.jenisMakanan, data.titikPengambilan);
+  const sampleCell = formatQuotedSampleCell(
+    normalizeAbbreviationDots(data.jenisMakanan),
+    normalizeAbbreviationDots(data.titikPengambilan),
+  );
   const takenLine = formatShortDateWithTime(data.diambilTanggalIso, data.diambilJam);
   const examinedLine = formatShortDateWithTime(data.diperiksaTanggalIso, data.diperiksaJam);
   const dateCellLines = [takenLine, examinedLine].filter(Boolean).join('\n');
@@ -470,6 +500,8 @@ function buildMakananChildren(data: MakananFormData): (Paragraph | Table)[] {
   const resultTable = new Table({
     width: { size: CONTENT_WIDTH, type: WidthType.DXA },
     columnWidths: [...colW],
+    indent: { size: 0, type: WidthType.DXA },
+    layout: TableLayoutType.FIXED,
     borders: THIN_BORDERS,
     rows: [
       new TableRow({
@@ -543,7 +575,7 @@ function buildMakananChildren(data: MakananFormData): (Paragraph | Table)[] {
                 children: [
                   run('Baku Mutu (', { sizePt: 9, bold: true }),
                   run('Quality Standard', { sizePt: 9, bold: true, italics: true }),
-                  run(') :', { sizePt: 9, bold: true }),
+                  run('):', { sizePt: 9, bold: true }),
                 ],
               }),
               new Paragraph({
@@ -622,16 +654,28 @@ function buildMakananChildren(data: MakananFormData): (Paragraph | Table)[] {
     ...createReportTitleParagraphs(formatLetterNumber(data.letterNumber, 'upper'), true),
     createMetadataTable(
       [
-        { label: 'Jenis Sampel', italicPart: 'Sample types', value: data.jenisSampel },
-        { label: 'Berasal dari', italicPart: 'Derived from', value: data.berasalDari },
-        { label: 'Petugas', italicPart: 'Officer', value: data.petugas },
+        {
+          label: 'Jenis Sampel',
+          italicPart: 'Sample types',
+          value: normalizeAbbreviationDots(data.jenisSampel),
+        },
+        {
+          label: 'Berasal dari',
+          italicPart: 'Derived from',
+          value: normalizeAbbreviationDots(data.berasalDari),
+        },
+        {
+          label: 'Petugas',
+          italicPart: 'Officer',
+          value: normalizeAbbreviationDots(data.petugas),
+        },
         {
           label: 'Diterima tanggal',
           italicPart: 'Received on',
           value: formatIndonesianLongDate(data.diterimaTanggalIso),
         },
       ],
-      [3750, 280, CONTENT_WIDTH - 4030],
+      [2720, 160, CONTENT_WIDTH - 2880],
       10,
     ),
     new Paragraph({ spacing: { before: 120, after: 0 }, children: [] }),
@@ -643,8 +687,7 @@ function buildMakananChildren(data: MakananFormData): (Paragraph | Table)[] {
         run(t.methodPrefix, { sizePt: 10 }),
         run(t.methodTestEn, { sizePt: 10, italics: true }),
         run(t.methodBodyBeforeItalic, { sizePt: 10 }),
-        run(t.methodItalic, { sizePt: 10, italics: true }),
-        run(t.methodSuffix, { sizePt: 10 }),
+        run(t.methodEnglishTitle, { sizePt: 10, italics: true }),
       ],
     }),
     new Paragraph({
@@ -660,7 +703,10 @@ function buildMakananChildren(data: MakananFormData): (Paragraph | Table)[] {
 }
 
 function buildUsapAlatChildren(data: UsapAlatFormData): (Paragraph | Table)[] {
-  const sampleCell = formatQuotedSampleCell(data.jenisAlat, data.titikPengambilan);
+  const sampleCell = formatQuotedSampleCell(
+    normalizeAbbreviationDots(data.jenisAlat),
+    normalizeAbbreviationDots(data.titikPengambilan),
+  );
   const takenLine = formatShortDateWithTime(data.diambilTanggalIso, data.diambilJam);
   const examinedLine = formatShortDateWithTime(data.diperiksaTanggalIso, data.diperiksaJam);
   const dateCellLines = [takenLine, examinedLine].filter(Boolean).join('\n');
@@ -670,6 +716,8 @@ function buildUsapAlatChildren(data: UsapAlatFormData): (Paragraph | Table)[] {
   const resultTable = new Table({
     width: { size: CONTENT_WIDTH, type: WidthType.DXA },
     columnWidths: [...colW],
+    indent: { size: 0, type: WidthType.DXA },
+    layout: TableLayoutType.FIXED,
     borders: THIN_BORDERS,
     rows: [
       new TableRow({
@@ -743,7 +791,7 @@ function buildUsapAlatChildren(data: UsapAlatFormData): (Paragraph | Table)[] {
                 children: [
                   run('Baku Mutu (', { sizePt: 9, bold: true }),
                   run('Quality Standard', { sizePt: 9, bold: true, italics: true }),
-                  run(') :', { sizePt: 9, bold: true }),
+                  run('):', { sizePt: 9, bold: true }),
                 ],
               }),
               new Paragraph({
@@ -789,16 +837,28 @@ function buildUsapAlatChildren(data: UsapAlatFormData): (Paragraph | Table)[] {
     ...createReportTitleParagraphs(formatLetterNumber(data.letterNumber, 'upper'), true),
     createMetadataTable(
       [
-        { label: 'Jenis Sampel', italicPart: 'Sample types', value: data.jenisSampel },
-        { label: 'Berasal dari', italicPart: 'Derived from', value: data.berasalDari },
-        { label: 'Petugas', italicPart: 'Officer', value: data.petugas },
+        {
+          label: 'Jenis Sampel',
+          italicPart: 'Sample types',
+          value: normalizeAbbreviationDots(data.jenisSampel),
+        },
+        {
+          label: 'Berasal dari',
+          italicPart: 'Derived from',
+          value: normalizeAbbreviationDots(data.berasalDari),
+        },
+        {
+          label: 'Petugas',
+          italicPart: 'Officer',
+          value: normalizeAbbreviationDots(data.petugas),
+        },
         {
           label: 'Diterima tanggal',
           italicPart: 'Received on',
           value: formatIndonesianLongDate(data.diterimaTanggalIso),
         },
       ],
-      [3750, 280, CONTENT_WIDTH - 4030],
+      [2720, 160, CONTENT_WIDTH - 2880],
       10,
     ),
     new Paragraph({ spacing: { before: 120, after: 0 }, children: [] }),
@@ -810,7 +870,8 @@ function buildUsapAlatChildren(data: UsapAlatFormData): (Paragraph | Table)[] {
         run(t.methodInfoEn, { sizePt: 10, italics: true }),
         run(t.methodMid, { sizePt: 10 }),
         run(t.methodTestEn, { sizePt: 10, italics: true }),
-        run(t.methodBody, { sizePt: 10 }),
+        run(t.methodBodyPrefix, { sizePt: 10 }),
+        run(t.methodEnglishTitle, { sizePt: 10, italics: true }),
       ],
     }),
     new Paragraph({
@@ -841,16 +902,20 @@ export async function generateLhuDocx(payload: AnyLhuPayload): Promise<Uint8Arra
   }
 
   const doc = new Document({
+    // Word 2013+ layout prevents outer table borders from hanging outside the 3cm/2cm page margins
+    compatibility: {
+      version: 15,
+    },
     sections: [
       {
         properties: {
           page: {
             size: A4_PAGE_SIZE,
             margin: {
-              top: isKimia ? 2438 : 2608, // ~43mm / ~46mm, clears 90% scaled letterhead cleanly
-              bottom: 2950, // ~52mm, clears disclaimer + Arial 9pt notice box + ~22mm bottom margin
-              left: 1701, // 3cm official left margin
-              right: 1134, // 2cm official right margin
+              top: isKimia ? 2438 : 2608, // ~43mm / ~46mm, clears letterhead cleanly
+              bottom: 2950, // ~52mm, clears disclaimer + notice box + ~22mm bottom margin
+              left: A4_MARGIN_LEFT_DXA, // 1701 dxa = exact 3.00cm left margin
+              right: A4_MARGIN_RIGHT_DXA, // 1134 dxa = exact 2.00cm right margin
               header: 0,
               footer: 1247, // ~22mm below footer box on every page
             },

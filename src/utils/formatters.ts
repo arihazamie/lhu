@@ -69,12 +69,12 @@ export function getSignatureLines(sig: SignatureFields): {
 } {
   const dateLine = formatSignatureDateLine(sig);
   if (sig.mode === 'manual') {
-    const role = sig.manualRole.trim();
+    const role = normalizeAbbreviationDots(sig.manualRole.trim());
     return {
       dateLine,
       roleLine: role ? (role.endsWith(',') ? role : `${role},`) : '',
       signatureSpace: '',
-      nameLine: sig.manualName.trim(),
+      nameLine: normalizeAbbreviationDots(sig.manualName.trim()),
     };
   }
   return {
@@ -89,6 +89,20 @@ export function normalizeDecimalComma(value: string): string {
   const trimmed = value.trim();
   // Replace decimal dot only when surrounded by digits so codes or text stay intact
   return trimmed.replace(/(\d)\.(\d)/g, '$1,$2');
+}
+
+// Add trailing dot after standalone Indonesian business/location abbreviations (e.g. RM -> RM., PT -> PT., WR -> WR.)
+export function normalizeAbbreviationDots(value: string): string {
+  if (!value) return value;
+  return value
+    .replace(
+      /(^|[\s("“'/])(PT|CV|UD|FA|PD|PO|RM|WR)(?=\s|$|[,")”])/gi,
+      '$1$2.',
+    )
+    .replace(
+      /(^|[\s("“'/])(KM|KMP|MV|MT|TB|BG|RS|RSU|RSUD|TK|Jl|Jln|Kp|Gg|Ds|Kel|Kec|Kab|No|Dr|dr|Hj|Prof|Ir)(?=\s|$|[,")”])/g,
+      '$1$2.',
+    );
 }
 
 export function parseIndonesianNumber(value: string): number | null {

@@ -10,6 +10,7 @@ import {
   ShadingType,
   Table,
   TableCell,
+  TableLayoutType,
   TableRow,
   TextRun,
   UnderlineType,
@@ -23,11 +24,16 @@ import { getSignatureLines } from '../../utils/formatters';
 
 export const FONT_FAMILY = 'Times New Roman';
 
-// A4 Portrait in twips (dxa): 210mm x 297mm
+// A4 Portrait in twips (dxa): 210mm x 297mm, with real 3.00cm left and 2.00cm right margins
 export const A4_PAGE_SIZE = {
   width: 11906,
   height: 16838,
 } as const;
+
+export const A4_MARGIN_LEFT_DXA = 1701; // 3.00cm
+export const A4_MARGIN_RIGHT_DXA = 1134; // 2.00cm
+export const A4_CONTENT_WIDTH_DXA =
+  A4_PAGE_SIZE.width - A4_MARGIN_LEFT_DXA - A4_MARGIN_RIGHT_DXA; // 9071 dxa = 16.00cm
 
 export const NO_BORDERS = {
   top: { style: BorderStyle.NONE, size: 0, color: 'auto' },
@@ -99,7 +105,7 @@ export function run(
 }
 
 export function createOfficialHeader(kopBytes: Uint8Array): Header {
-  // 90% scaled A4 letterhead centered horizontally so it repeats cleanly on every page
+  // Align letterhead ink bounds (x=85..1721 out of 1813px) flush with 3.00cm left and 2.00cm right margins
   return new Header({
     children: [
       new Paragraph({
@@ -109,15 +115,15 @@ export function createOfficialHeader(kopBytes: Uint8Array): Header {
             type: 'png',
             data: kopBytes,
             transformation: {
-              width: 715,
-              height: 1011,
+              width: 670,
+              height: 947,
             },
             floating: {
               behindDocument: true,
               allowOverlap: true,
               horizontalPosition: {
                 relative: HorizontalPositionRelativeFrom.PAGE,
-                offset: 378000, // (210mm - 189mm) / 2 = 10.5mm in EMU
+                offset: 780802, // 1,080,000 EMU (30mm) - 299,198 EMU (left transparent edge in image)
               },
               verticalPosition: {
                 relative: VerticalPositionRelativeFrom.PAGE,
@@ -136,15 +142,18 @@ export function createOfficialFooter(): Footer {
     children: [
       new Paragraph({
         alignment: AlignmentType.LEFT,
-        spacing: { before: 0, after: 50, line: 220 },
+        spacing: { before: 0, after: 45, line: 215 },
         children: [
-          run(OFFICIAL_FOOTER.disclaimerId, { sizePt: 8.5, color: '595959' }),
+          run(OFFICIAL_FOOTER.disclaimerId, { sizePt: 8, color: '595959' }),
           new TextRun({ break: 1 }),
-          run(OFFICIAL_FOOTER.disclaimerEn, { sizePt: 8.5, italics: true, color: '595959' }),
+          run(OFFICIAL_FOOTER.disclaimerEn, { sizePt: 8, italics: true, color: '595959' }),
         ],
       }),
       new Table({
-        width: { size: 100, type: WidthType.PERCENTAGE },
+        width: { size: A4_CONTENT_WIDTH_DXA, type: WidthType.DXA },
+        columnWidths: [A4_CONTENT_WIDTH_DXA],
+        indent: { size: 0, type: WidthType.DXA },
+        layout: TableLayoutType.FIXED,
         borders: {
           ...BOX_BORDERS,
           insideHorizontal: { style: BorderStyle.NONE, size: 0, color: 'auto' },
@@ -155,11 +164,12 @@ export function createOfficialFooter(): Footer {
             cantSplit: true,
             children: [
               new TableCell({
-                margins: { top: 70, bottom: 70, left: 100, right: 100 },
+                width: { size: A4_CONTENT_WIDTH_DXA, type: WidthType.DXA },
+                margins: { top: 65, bottom: 65, left: 100, right: 100 },
                 children: [
                   new Paragraph({
                     alignment: AlignmentType.LEFT,
-                    spacing: { before: 0, after: 0, line: 245 },
+                    spacing: { before: 0, after: 0, line: 240 },
                     children: [
                       run(
                         'Kementerian Kesehatan tidak menerima suap dan/atau gratifikasi dalam bentuk apapun. Jika terdapat potensi suap',
@@ -269,15 +279,17 @@ export function createMetadataTable(
   return new Table({
     width: { size: colWidths[0] + colWidths[1] + colWidths[2], type: WidthType.DXA },
     columnWidths: [...colWidths],
+    indent: { size: 0, type: WidthType.DXA },
+    layout: TableLayoutType.FIXED,
     borders: NO_BORDERS,
     rows: rows.map((item) => {
       const labelRuns: TextRun[] = item.italicPart
         ? [
-            run(item.label, { sizePt: fontSizePt }),
-            run(' (', { sizePt: fontSizePt }),
-            run(item.italicPart, { sizePt: fontSizePt, italics: true }),
-            run(')', { sizePt: fontSizePt }),
-          ]
+          run(item.label, { sizePt: fontSizePt }),
+          run(' (', { sizePt: fontSizePt }),
+          run(item.italicPart, { sizePt: fontSizePt, italics: true }),
+          run(')', { sizePt: fontSizePt }),
+        ]
         : [run(item.label, { sizePt: fontSizePt })];
 
       return new TableRow({
@@ -285,7 +297,7 @@ export function createMetadataTable(
         children: [
           new TableCell({
             width: { size: colWidths[0], type: WidthType.DXA },
-            margins: { top: padV, bottom: padV, left: 0, right: 40 },
+            margins: { top: padV, bottom: padV, left: 0, right: 0 },
             children: [
               new Paragraph({
                 spacing: { before: 0, after: 0, line: lineH },
@@ -295,10 +307,10 @@ export function createMetadataTable(
           }),
           new TableCell({
             width: { size: colWidths[1], type: WidthType.DXA },
-            margins: { top: padV, bottom: padV, left: 20, right: 20 },
+            margins: { top: padV, bottom: padV, left: 0, right: 40 },
             children: [
               new Paragraph({
-                alignment: AlignmentType.CENTER,
+                alignment: AlignmentType.LEFT,
                 spacing: { before: 0, after: 0, line: lineH },
                 children: [run(':', { sizePt: fontSizePt })],
               }),
@@ -360,13 +372,15 @@ export function createSignatureTable(
   rightParagraphs.push(
     new Paragraph({
       spacing: { before: 0, after: 0 },
-      children: [run(nameLine, { sizePt: fontSizePt })],
+      children: [run(nameLine, { sizePt: fontSizePt, bold: true })],
     }),
   );
 
   return new Table({
     width: { size: totalWidthDxa, type: WidthType.DXA },
     columnWidths: [leftWidth, rightWidth],
+    indent: { size: 0, type: WidthType.DXA },
+    layout: TableLayoutType.FIXED,
     borders: NO_BORDERS,
     rows: [
       new TableRow({
@@ -374,10 +388,12 @@ export function createSignatureTable(
         children: [
           new TableCell({
             width: { size: leftWidth, type: WidthType.DXA },
+            margins: { top: 0, bottom: 0, left: 0, right: 0 },
             children: [new Paragraph({ children: [] })],
           }),
           new TableCell({
             width: { size: rightWidth, type: WidthType.DXA },
+            margins: { top: 0, bottom: 0, left: 0, right: 0 },
             children: rightParagraphs,
           }),
         ],
