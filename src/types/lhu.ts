@@ -162,6 +162,7 @@ export interface KimiaMakananFormData extends BaseReportFields {
   jenisSampel: string;
   jenisMakanan: string;
   berasalDari: string;
+  titikPengambilan: string;
   petugas: string;
   diterimaTanggalIso: string;
   peraturanBakuMutu: string;

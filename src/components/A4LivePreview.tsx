@@ -772,7 +772,7 @@ export function A4LivePreview({ payload }: A4LivePreviewProps) {
                   <table className="w-full border-collapse leading-[1.35]">
                     <tbody>
                       <tr>
-                        <td className="w-[40%] py-0.5">
+                        <td className="w-[44%] py-0.5">
                           Jenis Sampel (<span className="italic">Sample types</span>)
                         </td>
                         <td className="w-2.5 text-left">:</td>
@@ -791,6 +791,13 @@ export function A4LivePreview({ payload }: A4LivePreviewProps) {
                         </td>
                         <td className="text-left">:</td>
                         <td>{normalizeAbbreviationDots(payload.data.berasalDari)}</td>
+                      </tr>
+                      <tr>
+                        <td className="py-0.5">
+                          Titik pengambilan sampel (<span className="italic">Sampling point</span>)
+                        </td>
+                        <td className="text-left">:</td>
+                        <td>{normalizeAbbreviationDots(payload.data.titikPengambilan)}</td>
                       </tr>
                       <tr>
                         <td className="py-0.5">

@@ -105,6 +105,19 @@ export function KimiaMakananForm({
             {errors.berasalDari && <p className="lhu-error">{errors.berasalDari.message}</p>}
           </div>
 
+          <div>
+            <label className="lhu-label">Titik pengambilan sampel</label>
+            <input
+              type="text"
+              placeholder="Area Dapur / Catering"
+              {...register('titikPengambilan')}
+              className={`lhu-input ${errors.titikPengambilan ? 'is-error' : ''}`}
+            />
+            {errors.titikPengambilan && (
+              <p className="lhu-error">{errors.titikPengambilan.message}</p>
+            )}
+          </div>
+
           <OfficerNameInput
             label="Diambil / dikirim oleh"
             placeholder="Nur Ashri M."

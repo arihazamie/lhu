@@ -1337,7 +1337,7 @@ function renderKimiaMakanan(
     y,
     marginL,
     marginR,
-    63,
+    69,
     [
       {
         label: 'Jenis Sampel',
@@ -1353,6 +1353,11 @@ function renderKimiaMakanan(
         label: 'Berasal dari',
         italicPart: 'Derived from',
         value: normalizeAbbreviationDots(data.berasalDari),
+      },
+      {
+        label: 'Titik pengambilan sampel',
+        italicPart: 'Sampling point',
+        value: normalizeAbbreviationDots(data.titikPengambilan),
       },
       {
         label: 'Diambil/dikirim oleh',

@@ -179,6 +179,7 @@ export const kimiaMakananSchema = z.object({
   jenisSampel: z.string().trim().min(1, 'Jenis sampel wajib diisi'),
   jenisMakanan: z.string().trim().min(1, 'Jenis makanan wajib diisi'),
   berasalDari: z.string().trim().min(1, 'Asal/Wilker wajib diisi'),
+  titikPengambilan: z.string().trim().min(1, 'Titik pengambilan sampel wajib diisi'),
   petugas: z.string().trim().min(1, 'Nama petugas wajib diisi'),
   diterimaTanggalIso: z.string().trim().min(1, 'Tanggal diterima wajib diisi'),
   peraturanBakuMutu: z.string().trim().min(1, 'Dasar peraturan baku mutu wajib diisi'),

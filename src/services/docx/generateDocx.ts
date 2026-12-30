@@ -1259,6 +1259,11 @@ function buildKimiaMakananChildren(data: KimiaMakananFormData): (Paragraph | Tab
           value: normalizeAbbreviationDots(data.berasalDari),
         },
         {
+          label: 'Titik pengambilan sampel',
+          italicPart: 'Sampling point',
+          value: normalizeAbbreviationDots(data.titikPengambilan),
+        },
+        {
           label: 'Diambil/dikirim oleh',
           italicPart: 'Taken/sent by',
           value: normalizeAbbreviationDots(data.petugas),
@@ -1269,7 +1274,7 @@ function buildKimiaMakananChildren(data: KimiaMakananFormData): (Paragraph | Tab
           value: formatIndonesianLongDate(data.diterimaTanggalIso),
         },
       ],
-      [3620, 160, CONTENT_WIDTH - 3780],
+      [3940, 160, CONTENT_WIDTH - 4100],
       BODY_FONT_PT,
     ),
     new Paragraph({

@@ -320,7 +320,11 @@ export function buildSuggestedFilename(
   } else if (payload.type === 'kimia_makanan') {
     const dateLong = formatIndonesianLongDate(payload.data.diterimaTanggalIso);
     monthLabel = dateLong.split(' ')[1] ?? '';
-    sampleOrLocation = payload.data.jenisMakanan;
+    const loc = payload.data.titikPengambilan.trim();
+    sampleOrLocation =
+      payload.data.jenisMakanan.trim() && loc
+        ? `${payload.data.jenisMakanan.trim()}_${loc}`
+        : loc || payload.data.jenisMakanan;
   } else {
     const dateLong = formatIndonesianLongDate(payload.data.tanggalSamplingIso);
     monthLabel = dateLong.split(' ')[1] ?? '';

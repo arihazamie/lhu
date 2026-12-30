@@ -586,6 +586,7 @@ export function createDefaultKimiaMakanan(): KimiaMakananFormData {
     jenisSampel: 'Makanan',
     jenisMakanan: '',
     berasalDari: '',
+    titikPengambilan: '',
     petugas: '',
     diterimaTanggalIso: getTodayIso(),
     peraturanBakuMutu: TEMPLATE_TEXT.kimiaMakanan.defaultPeraturanBakuMutu,
