@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Maximize2, Minus, Plus, Printer } from 'lucide-react';
+import { Maximize2, Minus, Plus } from 'lucide-react';
 import footerGratifikasiUrl from '../assets/footer-gratifikasi.png';
 import kopUrl from '../assets/kop-bbkk.png';
 import { OFFICIAL_FOOTER, TEMPLATE_TEXT } from '../constants/templates';
@@ -151,15 +151,6 @@ export function A4LivePreview({ payload }: A4LivePreviewProps) {
             title="Sesuaikan lebar"
           >
             <Maximize2 className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="lhu-icon-btn h-[30px] w-[30px]"
-            aria-label="Cetak pratinjau"
-            title="Cetak (Ctrl+P)"
-          >
-            <Printer className="h-3.5 w-3.5" />
           </button>
         </div>
       </div>
