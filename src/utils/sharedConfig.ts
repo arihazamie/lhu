@@ -2,7 +2,11 @@ import type {
   AirMinumFormData,
   ChemicalGroup,
   KimiaAirFormData,
+  KimiaMakananFormData,
+  KimiaMakananParameter,
   MakananFormData,
+  MikroUdaraFormData,
+  MikroUdaraParameter,
   ReportType,
   UsapAlatFormData,
 } from '../types/lhu';
@@ -14,12 +18,30 @@ const API_ENDPOINT = '/api/shared-config';
 export interface SimpleTemplateDefaults {
   jenisSampel: string;
   bakuMutu: string;
+  peraturanBakuMutu?: string;
+  metodePengujian?: string;
+  metodePengujianEn?: string;
   updatedAt: number;
 }
 
 export interface WaterTemplateDefaults {
   jenisAir: string;
+  peraturanSubjudul?: string;
   groups: ChemicalGroup[];
+  updatedAt: number;
+}
+
+export interface MikroUdaraTemplateDefaults {
+  groupTitle: string;
+  parameters: MikroUdaraParameter[];
+  peraturanBakuMutu: string;
+  updatedAt: number;
+}
+
+export interface KimiaMakananTemplateDefaults {
+  jenisSampel: string;
+  parameters: KimiaMakananParameter[];
+  peraturanBakuMutu: string;
   updatedAt: number;
 }
 
@@ -29,6 +51,8 @@ export interface SharedTemplatesMap {
   fisika_air?: WaterTemplateDefaults;
   makanan?: SimpleTemplateDefaults;
   usap_alat?: SimpleTemplateDefaults;
+  mikro_udara?: MikroUdaraTemplateDefaults;
+  kimia_makanan?: KimiaMakananTemplateDefaults;
 }
 
 export interface SharedConfigState {
@@ -77,9 +101,14 @@ export function mergeWaterGroupsWithTemplate(
   }));
 }
 
-export function getWaterStructureSignature(jenisAir: string, groups: ChemicalGroup[]): string {
+export function getWaterStructureSignature(
+  jenisAir: string,
+  peraturanSubjudul: string,
+  groups: ChemicalGroup[],
+): string {
   return JSON.stringify({
     jenisAir,
+    peraturanSubjudul,
     groups: groups.map((g) => ({
       id: g.id,
       title: g.title,
@@ -96,8 +125,99 @@ export function getWaterStructureSignature(jenisAir: string, groups: ChemicalGro
   });
 }
 
-export function getSimpleStructureSignature(jenisSampel: string, bakuMutu: string): string {
-  return JSON.stringify({ jenisSampel, bakuMutu });
+export function sanitizeMikroUdaraParameters(
+  params: MikroUdaraParameter[],
+): MikroUdaraParameter[] {
+  return params.map((param) => ({ ...param, result: '' }));
+}
+
+export function mergeMikroUdaraParameters(
+  templateParams: MikroUdaraParameter[],
+  currentParams: MikroUdaraParameter[],
+): MikroUdaraParameter[] {
+  const existingResults = new Map<string, string>();
+  for (const p of currentParams) {
+    if (p.result.trim().length > 0) {
+      existingResults.set(p.id, p.result);
+    }
+  }
+  return templateParams.map((param) => {
+    const preserved = existingResults.get(param.id);
+    return preserved !== undefined ? { ...param, result: preserved } : { ...param };
+  });
+}
+
+export function getMikroUdaraStructureSignature(
+  groupTitle: string,
+  peraturanBakuMutu: string,
+  parameters: MikroUdaraParameter[],
+): string {
+  return JSON.stringify({
+    groupTitle,
+    peraturanBakuMutu,
+    parameters: parameters.map((p) => ({
+      id: p.id,
+      name: p.name,
+      method: p.method,
+      bakuMutu: p.bakuMutu,
+      note: p.note,
+    })),
+  });
+}
+
+export function sanitizeKimiaMakananParameters(
+  params: KimiaMakananParameter[],
+): KimiaMakananParameter[] {
+  return params.map((param) => ({ ...param, result: '' }));
+}
+
+export function mergeKimiaMakananParameters(
+  templateParams: KimiaMakananParameter[],
+  currentParams: KimiaMakananParameter[],
+): KimiaMakananParameter[] {
+  const existingResults = new Map<string, string>();
+  for (const p of currentParams) {
+    if (p.result.trim().length > 0) {
+      existingResults.set(p.id, p.result);
+    }
+  }
+  return templateParams.map((param) => {
+    const preserved = existingResults.get(param.id);
+    return preserved !== undefined ? { ...param, result: preserved } : { ...param };
+  });
+}
+
+export function getKimiaMakananStructureSignature(
+  jenisSampel: string,
+  peraturanBakuMutu: string,
+  parameters: KimiaMakananParameter[],
+): string {
+  return JSON.stringify({
+    jenisSampel,
+    peraturanBakuMutu,
+    parameters: parameters.map((p) => ({
+      id: p.id,
+      name: p.name,
+      method: p.method,
+      maxLimit: p.maxLimit,
+    })),
+  });
+}
+
+export function getSimpleStructureSignature(fields: {
+  jenisSampel: string;
+  bakuMutu: string;
+  peraturanBakuMutu: string;
+  metodePengujian: string;
+  metodePengujianEn?: string;
+}): string {
+  return JSON.stringify({
+    jenisSampel: fields.jenisSampel,
+    bakuMutu: fields.bakuMutu,
+    peraturanBakuMutu: fields.peraturanBakuMutu,
+    metodePengujian: fields.metodePengujian,
+    metodePengujianEn: fields.metodePengujianEn ?? '',
+  });
 }
 
 export function loadLocalSharedConfig(): SharedConfigState {
@@ -159,6 +279,8 @@ export function applySharedToAirMinum(
     ...base,
     jenisSampel: tpl.jenisSampel,
     bakuMutu: tpl.bakuMutu,
+    peraturanBakuMutu: tpl.peraturanBakuMutu ?? base.peraturanBakuMutu,
+    metodePengujian: tpl.metodePengujian ?? base.metodePengujian,
   };
 }
 
@@ -172,6 +294,9 @@ export function applySharedToMakanan(
     ...base,
     jenisSampel: tpl.jenisSampel,
     bakuMutu: tpl.bakuMutu,
+    peraturanBakuMutu: tpl.peraturanBakuMutu ?? base.peraturanBakuMutu,
+    metodePengujian: tpl.metodePengujian ?? base.metodePengujian,
+    metodePengujianEn: tpl.metodePengujianEn ?? base.metodePengujianEn,
   };
 }
 
@@ -185,6 +310,9 @@ export function applySharedToUsapAlat(
     ...base,
     jenisSampel: tpl.jenisSampel,
     bakuMutu: tpl.bakuMutu,
+    peraturanBakuMutu: tpl.peraturanBakuMutu ?? base.peraturanBakuMutu,
+    metodePengujian: tpl.metodePengujian ?? base.metodePengujian,
+    metodePengujianEn: tpl.metodePengujianEn ?? base.metodePengujianEn,
   };
 }
 
@@ -198,7 +326,36 @@ export function applySharedToWater(
   return {
     ...base,
     jenisAir: tpl.jenisAir,
+    peraturanSubjudul: tpl.peraturanSubjudul ?? base.peraturanSubjudul,
     groups: sanitizeWaterGroupsForTemplate(tpl.groups),
+  };
+}
+
+export function applySharedToMikroUdara(
+  base: MikroUdaraFormData,
+  shared: SharedConfigState,
+): MikroUdaraFormData {
+  const tpl = shared.templates.mikro_udara;
+  if (!tpl || !Array.isArray(tpl.parameters)) return base;
+  return {
+    ...base,
+    groupTitle: tpl.groupTitle ?? base.groupTitle,
+    parameters: sanitizeMikroUdaraParameters(tpl.parameters),
+    peraturanBakuMutu: tpl.peraturanBakuMutu ?? base.peraturanBakuMutu,
+  };
+}
+
+export function applySharedToKimiaMakanan(
+  base: KimiaMakananFormData,
+  shared: SharedConfigState,
+): KimiaMakananFormData {
+  const tpl = shared.templates.kimia_makanan;
+  if (!tpl || !Array.isArray(tpl.parameters)) return base;
+  return {
+    ...base,
+    jenisSampel: tpl.jenisSampel ?? base.jenisSampel,
+    parameters: sanitizeKimiaMakananParameters(tpl.parameters),
+    peraturanBakuMutu: tpl.peraturanBakuMutu ?? base.peraturanBakuMutu,
   };
 }
 

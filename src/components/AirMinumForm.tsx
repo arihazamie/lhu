@@ -1,8 +1,10 @@
 import type { UseFormReturn } from 'react-hook-form';
+import { TEMPLATE_TEXT } from '../constants/templates';
 import type { AirMinumFormData } from '../types/lhu';
 import { evaluateMicrobiologyZero, formatResultWithUnit } from '../utils/formatters';
 import {
   LetterNumberSection,
+  RegulationFieldsSection,
   SignatureSection,
   WILKER_DATALIST_ID,
 } from './CommonFieldsSection';
@@ -245,6 +247,21 @@ export function AirMinumForm({ form, officerHistory, onRemoveOfficer }: AirMinum
           </div>
         </div>
       </fieldset>
+
+      <RegulationFieldsSection
+        register={register}
+        errors={errors}
+        onResetDefaults={() => {
+          setValue('peraturanBakuMutu', TEMPLATE_TEXT.airMinum.bakuMutuHeader, {
+            shouldValidate: true,
+            shouldDirty: true,
+          });
+          setValue('metodePengujian', TEMPLATE_TEXT.airMinum.defaultMetodePengujian, {
+            shouldValidate: true,
+            shouldDirty: true,
+          });
+        }}
+      />
 
       <SignatureSection register={register} watch={watch} errors={errors} />
     </div>

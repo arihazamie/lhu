@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { ChevronDown, Trash2 } from 'lucide-react';
-import { createDefaultChemicalGroups } from '../constants/templates';
+import { createDefaultChemicalGroups, TEMPLATE_TEXT } from '../constants/templates';
 import type { ChemicalGroup, ChemicalParameter, KimiaAirFormData } from '../types/lhu';
 import {
   buildAutoConclusion,
@@ -53,10 +53,7 @@ export function KimiaAirForm({
   const groups = watch('groups');
   const kesimpulanManualOverride = watch('kesimpulanManualOverride');
 
-  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
-    const firstId = groups[0]?.id;
-    return firstId ? { [firstId]: true } : {};
-  });
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const [editingGroups, setEditingGroups] = useState<Record<string, boolean>>({});
 
   const autoConclusion = buildAutoConclusion(groups);
@@ -161,7 +158,7 @@ export function KimiaAirForm({
     const defaults = defaultGroupsFactory();
     updateGroups(defaults);
     setValue('kesimpulanManualOverride', false);
-    setOpenGroups(defaults[0] ? { [defaults[0].id]: true } : {});
+    setOpenGroups({});
     setEditingGroups({});
   };
 
@@ -232,6 +229,36 @@ export function KimiaAirForm({
               <p className="lhu-error">{errors.lokasiPengambilan.message}</p>
             )}
           </div>
+        </div>
+      </fieldset>
+
+      <fieldset className="lhu-fieldset">
+        <legend className="lhu-legend">
+          <span>Dasar peraturan</span>
+          <button
+            type="button"
+            onClick={() =>
+              setValue('peraturanSubjudul', TEMPLATE_TEXT.kimiaAir.defaultPeraturanSubjudul, {
+                shouldValidate: true,
+                shouldDirty: true,
+              })
+            }
+            className="border-0 bg-transparent p-0 text-[12px] font-medium text-[var(--mute)] hover:text-[var(--ink)] cursor-pointer"
+            title="Kembalikan teks dasar peraturan ke bawaan"
+          >
+            Reset bawaan
+          </button>
+        </legend>
+        <div>
+          <label className="lhu-label">Subjudul daftar persyaratan kualitas air</label>
+          <textarea
+            rows={2}
+            {...register('peraturanSubjudul')}
+            className={`lhu-input min-h-[58px] resize-y ${errors.peraturanSubjudul ? 'is-error' : ''}`}
+          />
+          {errors.peraturanSubjudul && (
+            <p className="lhu-error">{errors.peraturanSubjudul.message}</p>
+          )}
         </div>
       </fieldset>
 

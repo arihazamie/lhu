@@ -52,6 +52,8 @@ export const airMinumSchema = z.object({
   totalColiform: z.string().trim().min(1, 'Hasil Total Coliform wajib diisi'),
   escherichiaColi: z.string().trim().min(1, 'Hasil Escherichia coli wajib diisi'),
   bakuMutu: z.string().trim().min(1, 'Baku mutu wajib diisi'),
+  peraturanBakuMutu: z.string().trim().min(1, 'Dasar peraturan baku mutu wajib diisi'),
+  metodePengujian: z.string().trim().min(1, 'Metode pengujian wajib diisi'),
 });
 
 const chemicalParameterSchema = z.object({
@@ -87,6 +89,7 @@ export const kimiaAirSchema = z.object({
   petugas: z.string().trim().min(1, 'Nama petugas wajib diisi'),
   diambilDiterimaTanggalIso: z.string().trim().min(1, 'Tanggal diambil/diterima wajib diisi'),
   lokasiPengambilan: z.string().trim().min(1, 'Lokasi pengambilan wajib diisi'),
+  peraturanSubjudul: z.string().trim().min(1, 'Subjudul dasar peraturan wajib diisi'),
   groups: z
     .array(chemicalGroupSchema)
     .refine(
@@ -113,6 +116,9 @@ export const makananSchema = z.object({
   totalColiform: z.string().trim().min(1, 'Hasil Total Coliform wajib diisi'),
   escherichiaColi: z.string().trim().min(1, 'Hasil Escherichia coli wajib diisi'),
   bakuMutu: z.string().trim().min(1, 'Baku mutu wajib diisi'),
+  peraturanBakuMutu: z.string().trim().min(1, 'Dasar peraturan baku mutu wajib diisi'),
+  metodePengujian: z.string().trim().min(1, 'Metode pengujian wajib diisi'),
+  metodePengujianEn: z.string(),
 });
 
 export const usapAlatSchema = z.object({
@@ -130,4 +136,53 @@ export const usapAlatSchema = z.object({
   diperiksaJam: z.string(),
   jumlahKoloni: z.string().trim().min(1, 'Jumlah koloni wajib diisi'),
   bakuMutu: z.string().trim().min(1, 'Baku mutu wajib diisi'),
+  peraturanBakuMutu: z.string().trim().min(1, 'Dasar peraturan baku mutu wajib diisi'),
+  metodePengujian: z.string().trim().min(1, 'Metode pengujian wajib diisi'),
+  metodePengujianEn: z.string(),
+});
+
+const mikroUdaraParameterSchema = z.object({
+  id: z.string(),
+  name: z.string().trim().min(1, 'Nama parameter wajib diisi'),
+  method: z.string().trim().min(1, 'Metode / satuan wajib diisi'),
+  bakuMutu: z.string().trim().min(1, 'Baku mutu wajib diisi'),
+  result: z.string().trim().min(1, 'Hasil pengujian wajib diisi'),
+  note: z.string(),
+});
+
+export const mikroUdaraSchema = z.object({
+  letterNumber: letterNumberSchema,
+  signature: signatureSchema,
+  berasalDari: z.string().trim().min(1, 'Asal/Wilker wajib diisi'),
+  lokasiSampling: z.string().trim().min(1, 'Lokasi sampling wajib diisi'),
+  tanggalSamplingIso: z.string().trim().min(1, 'Tanggal sampling wajib diisi'),
+  groupTitle: z.string().trim().min(1, 'Nama grup wajib diisi'),
+  parameters: z
+    .array(mikroUdaraParameterSchema)
+    .min(1, 'Minimal harus ada 1 parameter pengujian'),
+  peraturanBakuMutu: z.string().trim().min(1, 'Dasar peraturan baku mutu wajib diisi'),
+  kesimpulan: z.string().trim().min(1, 'Kesimpulan wajib diisi'),
+  kesimpulanManualOverride: z.boolean(),
+});
+
+const kimiaMakananParameterSchema = z.object({
+  id: z.string(),
+  name: z.string().trim().min(1, 'Nama parameter wajib diisi'),
+  method: z.string().trim().min(1, 'Metode pengujian wajib diisi'),
+  maxLimit: z.string().trim().min(1, 'Kadar yang diperbolehkan wajib diisi'),
+  result: z.string().trim().min(1, 'Hasil pengujian wajib diisi'),
+});
+
+export const kimiaMakananSchema = z.object({
+  letterNumber: letterNumberSchema,
+  signature: signatureSchema,
+  jenisSampel: z.string().trim().min(1, 'Jenis sampel wajib diisi'),
+  jenisMakanan: z.string().trim().min(1, 'Jenis makanan wajib diisi'),
+  berasalDari: z.string().trim().min(1, 'Asal/Wilker wajib diisi'),
+  petugas: z.string().trim().min(1, 'Nama petugas wajib diisi'),
+  diterimaTanggalIso: z.string().trim().min(1, 'Tanggal diterima wajib diisi'),
+  peraturanBakuMutu: z.string().trim().min(1, 'Dasar peraturan baku mutu wajib diisi'),
+  parameters: z
+    .array(kimiaMakananParameterSchema)
+    .min(1, 'Minimal harus ada 1 parameter pengujian'),
 });

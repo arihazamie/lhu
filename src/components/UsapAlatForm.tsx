@@ -1,9 +1,10 @@
 import type { UseFormReturn } from 'react-hook-form';
-import { UTENSIL_SUGGESTIONS } from '../constants/templates';
+import { TEMPLATE_TEXT, UTENSIL_SUGGESTIONS } from '../constants/templates';
 import type { UsapAlatFormData } from '../types/lhu';
 import { evaluateMicrobiologyLimit, formatResultWithUnit } from '../utils/formatters';
 import {
   LetterNumberSection,
+  RegulationFieldsSection,
   SignatureSection,
   WILKER_DATALIST_ID,
 } from './CommonFieldsSection';
@@ -225,6 +226,26 @@ export function UsapAlatForm({ form, officerHistory, onRemoveOfficer }: UsapAlat
           </div>
         </div>
       </fieldset>
+
+      <RegulationFieldsSection
+        register={register}
+        errors={errors}
+        hasEnglishMethod
+        onResetDefaults={() => {
+          setValue('peraturanBakuMutu', TEMPLATE_TEXT.usapAlat.bakuMutuHeader, {
+            shouldValidate: true,
+            shouldDirty: true,
+          });
+          setValue('metodePengujian', TEMPLATE_TEXT.usapAlat.defaultMetodePengujian, {
+            shouldValidate: true,
+            shouldDirty: true,
+          });
+          setValue('metodePengujianEn', TEMPLATE_TEXT.usapAlat.defaultMetodePengujianEn, {
+            shouldValidate: true,
+            shouldDirty: true,
+          });
+        }}
+      />
 
       <SignatureSection register={register} watch={watch} errors={errors} />
     </div>

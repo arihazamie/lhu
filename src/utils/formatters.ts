@@ -10,6 +10,7 @@ import type {
   ChemicalParameter,
   ComplianceState,
   LetterNumberFields,
+  MikroUdaraParameter,
   SignatureFields,
 } from '../types/lhu';
 
@@ -37,15 +38,11 @@ export function formatShortDateWithTime(isoDate: string, timeStr: string): strin
   return `${dateOut}/${normalizedTime}`;
 }
 
-export function formatLetterNumber(
-  letterNumber: LetterNumberFields,
-  labelVariant: 'upper' | 'title',
-): string {
-  const prefixLabel = labelVariant === 'upper' ? 'NOMOR' : 'Nomor';
+export function formatLetterNumber(letterNumber: LetterNumberFields): string {
   const seq = letterNumber.sequence.trim();
   const middle = seq.length > 0 ? seq : '          ';
   const year = letterNumber.year.trim() || String(new Date().getFullYear());
-  return `${prefixLabel} ${LETTER_CLASSIFICATION_PREFIX}${middle}/${year}`;
+  return `NOMOR ${LETTER_CLASSIFICATION_PREFIX}${middle}/${year}`;
 }
 
 export function formatSignatureDateLine(sig: SignatureFields): string {
@@ -136,42 +133,54 @@ function extractFirstNumber(value: string): number | null {
   return Number.isFinite(num) ? num : null;
 }
 
+export function evaluateValueAgainstLimit(
+  rawValue: string,
+  limitText: string,
+): ComplianceState {
+  const raw = rawValue.trim();
+  const limit = limitText.trim();
+  if (!raw || !limit) return 'neutral';
+
+  if (/suhu\s*udara/i.test(limit)) {
+    return 'neutral';
+  }
+
+  const numeric = extractFirstNumber(raw);
+  const rangeMatch = limit.match(/^(\d+[.,]?\d*)\s*[-–]\s*(\d+[.,]?\d*)$/);
+  if (rangeMatch) {
+    if (numeric === null) return 'neutral';
+    const min = extractFirstNumber(rangeMatch[1]);
+    const max = extractFirstNumber(rangeMatch[2]);
+    if (min === null || max === null) return 'neutral';
+    return numeric >= min && numeric <= max ? 'pass' : 'fail';
+  }
+
+  if (/^[<≤]/.test(limit)) {
+    const bound = extractFirstNumber(limit);
+    if (numeric === null || bound === null) return 'neutral';
+    return limit.startsWith('<') ? (numeric < bound ? 'pass' : 'fail') : numeric <= bound ? 'pass' : 'fail';
+  }
+
+  if (/^[\d.,]+$/.test(limit)) {
+    const bound = extractFirstNumber(limit);
+    if (numeric === null || bound === null) return 'neutral';
+    return numeric <= bound ? 'pass' : 'fail';
+  }
+
+  return raw.toLowerCase() === limit.toLowerCase() ? 'pass' : 'fail';
+}
+
 export function evaluateChemicalParameter(param: ChemicalParameter): ComplianceState {
   const raw = param.result.trim();
   if (!raw) return 'neutral';
 
   const limit = param.maxLimit.trim();
-  const numeric = extractFirstNumber(raw);
-
   // Dynamically parse maxLimit so custom or edited parameters remain validated
   if (limit) {
-    if (/suhu\s*udara/i.test(limit)) {
-      return 'neutral';
-    }
-
-    const rangeMatch = limit.match(/^(\d+[.,]?\d*)\s*[-–]\s*(\d+[.,]?\d*)$/);
-    if (rangeMatch) {
-      if (numeric === null) return 'neutral';
-      const min = extractFirstNumber(rangeMatch[1]);
-      const max = extractFirstNumber(rangeMatch[2]);
-      if (min === null || max === null) return 'neutral';
-      return numeric >= min && numeric <= max ? 'pass' : 'fail';
-    }
-
-    if (/^[<≤]/.test(limit)) {
-      const bound = extractFirstNumber(limit);
-      if (numeric === null || bound === null) return 'neutral';
-      return limit.startsWith('<') ? (numeric < bound ? 'pass' : 'fail') : numeric <= bound ? 'pass' : 'fail';
-    }
-
-    if (/^[\d.,]+$/.test(limit)) {
-      const bound = extractFirstNumber(limit);
-      if (numeric === null || bound === null) return 'neutral';
-      return numeric <= bound ? 'pass' : 'fail';
-    }
-
-    return raw.toLowerCase() === limit.toLowerCase() ? 'pass' : 'fail';
+    return evaluateValueAgainstLimit(raw, limit);
   }
+
+  const numeric = extractFirstNumber(raw);
 
   const rule = param.validationRule;
   if (!rule || rule.kind === 'none' || rule.kind === 'temp_delta') return 'neutral';
@@ -220,6 +229,21 @@ export function buildAutoConclusion(groups: ChemicalGroup[]): {
   };
 }
 
+export function buildMikroUdaraConclusion(parameters: MikroUdaraParameter[]): {
+  text: string;
+  hasFailure: boolean;
+} {
+  const hasFailure = parameters.some(
+    (param) => evaluateValueAgainstLimit(param.result, param.bakuMutu) === 'fail',
+  );
+  return {
+    text: hasFailure
+      ? TEMPLATE_TEXT.mikroUdara.defaultConclusionFail
+      : TEMPLATE_TEXT.mikroUdara.defaultConclusionPass,
+    hasFailure,
+  };
+}
+
 export function evaluateMicrobiologyZero(value: string): ComplianceState {
   const trimmed = value.trim();
   if (!trimmed) return 'neutral';
@@ -261,6 +285,8 @@ export function buildSuggestedFilename(
     fisika_air: 'LHU_Fisika_Air',
     makanan: 'LHU_Makanan',
     usap_alat: 'LHU_Usap_Alat',
+    mikro_udara: 'LHU_Mikro_Udara',
+    kimia_makanan: 'LHU_Kimia_Makanan',
   };
 
   let monthLabel = '';
@@ -283,7 +309,7 @@ export function buildSuggestedFilename(
       payload.data.jenisMakanan.trim() && firstLoc
         ? `${payload.data.jenisMakanan.trim()}_${firstLoc}`
         : firstLoc || payload.data.jenisMakanan;
-  } else {
+  } else if (payload.type === 'usap_alat') {
     const dateLong = formatIndonesianLongDate(payload.data.diterimaTanggalIso);
     monthLabel = dateLong.split(' ')[1] ?? '';
     const firstLoc = payload.data.titikPengambilan.split('\n')[0]?.trim() ?? '';
@@ -291,6 +317,14 @@ export function buildSuggestedFilename(
       payload.data.jenisAlat.trim() && firstLoc
         ? `${payload.data.jenisAlat.trim()}_${firstLoc}`
         : firstLoc || payload.data.jenisAlat;
+  } else if (payload.type === 'kimia_makanan') {
+    const dateLong = formatIndonesianLongDate(payload.data.diterimaTanggalIso);
+    monthLabel = dateLong.split(' ')[1] ?? '';
+    sampleOrLocation = payload.data.jenisMakanan;
+  } else {
+    const dateLong = formatIndonesianLongDate(payload.data.tanggalSamplingIso);
+    monthLabel = dateLong.split(' ')[1] ?? '';
+    sampleOrLocation = payload.data.lokasiSampling;
   }
 
   const wilkerSegment = sanitizeFileSegment(payload.data.berasalDari);
@@ -307,4 +341,33 @@ export function buildSuggestedFilename(
   ].filter(Boolean);
 
   return `${segments.join('_')}.${ext}`;
+}
+
+export function splitItalicScientificTerms(
+  text: string,
+): Array<{ text: string; italics?: boolean }> {
+  // Keep Latin binomial species names italicized even when regulation method text is customized
+  const parts = text.split(/(Escherichia coli|E\. coli)/gi);
+  return parts
+    .filter((part) => part.length > 0)
+    .map((part) =>
+      /^(Escherichia coli|E\. coli)$/i.test(part)
+        ? { text: part, italics: true }
+        : { text: part },
+    );
+}
+
+export function splitMethodWithEnglishParts(
+  primary: string,
+  englishTitle: string,
+): { primaryText: string; englishText: string } {
+  const cleanPrimary = primary.trim();
+  const cleanEnglish = englishTitle.trim();
+  if (!cleanEnglish) {
+    return { primaryText: cleanPrimary, englishText: '' };
+  }
+  return {
+    primaryText: cleanPrimary ? `${cleanPrimary} ` : '',
+    englishText: cleanEnglish,
+  };
 }

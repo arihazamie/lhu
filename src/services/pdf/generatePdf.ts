@@ -8,7 +8,9 @@ import type {
   AirMinumFormData,
   AnyLhuPayload,
   KimiaAirFormData,
+  KimiaMakananFormData,
   MakananFormData,
+  MikroUdaraFormData,
   SignatureFields,
   UsapAlatFormData,
 } from '../../types/lhu';
@@ -21,6 +23,8 @@ import {
   getSignatureLines,
   normalizeAbbreviationDots,
   normalizeDecimalComma,
+  splitItalicScientificTerms,
+  splitMethodWithEnglishParts,
 } from '../../utils/formatters';
 
 type PdfWithAutoTable = jsPDF & {
@@ -29,6 +33,9 @@ type PdfWithAutoTable = jsPDF & {
 
 const A4_W = 210;
 const A4_H = 297;
+const TITLE_FONT_PT = 12;
+const BODY_FONT_PT = 11;
+const TABLE_FONT_PT = 10;
 const MARGIN_LEFT = 30; // 3.00cm official left margin
 const MARGIN_RIGHT = 20; // 2.00cm official right margin
 const CONTENT_W = A4_W - MARGIN_LEFT - MARGIN_RIGHT; // 160.00mm (16.00cm)
@@ -245,24 +252,16 @@ function drawOfficialFooter(
   doc.setTextColor(0, 0, 0);
 }
 
-function drawTitleAndNumber(
-  doc: jsPDF,
-  y: number,
-  letterNumberText: string,
-  withAsterisk: boolean,
-  compact = false,
-): number {
+function drawTitleAndNumber(doc: jsPDF, y: number, letterNumberText: string): number {
   const titleSpans: TextSpan[] = [
     { text: 'LAPORAN HASIL UJI (', bold: true },
     { text: 'TEST REPORT', bold: true, italics: true },
-    { text: withAsterisk ? ')*' : ')', bold: true },
+    { text: ')*', bold: true },
   ];
 
-  const titlePt = compact ? 12.5 : 13.5;
-  const numPt = compact ? 10.5 : 11;
   const titleY = y + 4.5;
 
-  doc.setFontSize(titlePt);
+  doc.setFontSize(TITLE_FONT_PT);
   const titleW = titleSpans.reduce(
     (sum, s) => sum + measureSpanText(doc, s.text, s.bold, s.italics),
     0,
@@ -275,11 +274,11 @@ function drawTitleAndNumber(
   }
 
   doc.setFont('times', 'normal');
-  doc.setFontSize(numPt);
-  doc.text(letterNumberText, CONTENT_CENTER_X, titleY + (compact ? 4.6 : 5.5), {
+  doc.setFontSize(TITLE_FONT_PT);
+  doc.text(letterNumberText, CONTENT_CENTER_X, titleY + 5, {
     align: 'center',
   });
-  return titleY + (compact ? 13.5 : 16);
+  return titleY + 14.5;
 }
 
 function drawMetadataRows(
@@ -289,7 +288,7 @@ function drawMetadataRows(
   marginRight: number,
   labelWidth: number,
   rows: ReadonlyArray<{ label: string; italicPart?: string; value: string }>,
-  fontSizePt = 10,
+  fontSizePt = BODY_FONT_PT,
   rowGapMm = 1.2,
 ): number {
   const colonX = marginLeft + labelWidth;
@@ -335,15 +334,14 @@ function drawSignatureBlock(
   marginRight: number,
   topMarginNewPage: number,
   kopDataUrl: string,
-  fontSizePt = 10,
-  compact = false,
+  fontSizePt = BODY_FONT_PT,
 ): void {
   const { dateLine, roleLine, signatureSpace, nameLine } = getSignatureLines(sig);
-  const roleStep = compact ? 4.5 : 5;
-  const ttdStep = compact ? 22.5 : 26;
-  const nameStep = compact ? 40.5 : 47;
-  const manualNameStep = compact ? 22 : 26;
-  const sigNeededH = signatureSpace ? (compact ? 44 : 52) : compact ? 28 : 34;
+  const roleStep = 5.2;
+  const ttdStep = 26;
+  const nameStep = 47;
+  const manualNameStep = 26;
+  const sigNeededH = signatureSpace ? 52 : 34;
 
   let y = startY;
   if (y + sigNeededH > FOOTER_SAFE_TOP_Y) {
@@ -406,8 +404,8 @@ function buildBakuMutuHeadLines(
   cellWidthMm: number,
 ): TextSpan[][] {
   doc.setFont('times', 'normal');
-  doc.setFontSize(8);
-  const wrapped = doc.splitTextToSize(headerText, Math.max(20, cellWidthMm - 5));
+  doc.setFontSize(TABLE_FONT_PT);
+  const wrapped = doc.splitTextToSize(headerText, Math.max(20, cellWidthMm - 4));
   return [
     [
       { text: 'Baku Mutu (', bold: true },
@@ -423,13 +421,13 @@ function renderAirMinum(doc: PdfWithAutoTable, data: AirMinumFormData, kopDataUr
   const marginR = MARGIN_RIGHT;
   const topY = 46;
 
-  let y = drawTitleAndNumber(doc, topY, formatLetterNumber(data.letterNumber, 'upper'), true);
+  let y = drawTitleAndNumber(doc, topY, formatLetterNumber(data.letterNumber));
   y = drawMetadataRows(
     doc,
     y,
     marginL,
     marginR,
-    56,
+    63,
     [
       {
         label: 'Jenis Sampel',
@@ -452,7 +450,7 @@ function renderAirMinum(doc: PdfWithAutoTable, data: AirMinumFormData, kopDataUr
         value: formatIndonesianLongDate(data.diterimaTanggalIso),
       },
     ],
-    10,
+    BODY_FONT_PT,
   );
 
   y = drawWrappedSpans(
@@ -465,8 +463,8 @@ function renderAirMinum(doc: PdfWithAutoTable, data: AirMinumFormData, kopDataUr
     marginL,
     y + 0.5,
     A4_W - marginL - marginR,
-    4.5,
-    10,
+    4.9,
+    BODY_FONT_PT,
   );
 
   const takenLine = formatShortDateWithTime(data.diambilTanggalIso, data.diambilJam);
@@ -475,14 +473,14 @@ function renderAirMinum(doc: PdfWithAutoTable, data: AirMinumFormData, kopDataUr
 
   const styledHead: Record<string, { lines: ReadonlyArray<ReadonlyArray<TextSpan>>; fontSize: number }> = {
     '0:0': {
-      fontSize: 9,
+      fontSize: TABLE_FONT_PT,
       lines: [
         [{ text: 'Titik Pengambilan Sampel', bold: true }],
         [{ text: '(Sampling point)', italics: true }],
       ],
     },
     '0:1': {
-      fontSize: 9,
+      fontSize: TABLE_FONT_PT,
       lines: [
         [{ text: 'Diambil Tgl/Jam', bold: true }],
         [{ text: '(Taken date/time)', italics: true }],
@@ -491,15 +489,15 @@ function renderAirMinum(doc: PdfWithAutoTable, data: AirMinumFormData, kopDataUr
       ],
     },
     '0:2': {
-      fontSize: 9,
+      fontSize: TABLE_FONT_PT,
       lines: [
         [{ text: 'Hasil Uji CFU/ml Sampel', bold: true }],
         [{ text: 'Test Results CFU/ml Sample', italics: true }],
       ],
     },
     '0:4': {
-      fontSize: 8,
-      lines: buildBakuMutuHeadLines(doc, 'Requirements', TEMPLATE_TEXT.airMinum.bakuMutuHeader, 42),
+      fontSize: TABLE_FONT_PT,
+      lines: buildBakuMutuHeadLines(doc, 'Requirements', data.peraturanBakuMutu, 43),
     },
   };
 
@@ -510,26 +508,26 @@ function renderAirMinum(doc: PdfWithAutoTable, data: AirMinumFormData, kopDataUr
     showHead: 'everyPage',
     styles: {
       font: 'times',
-      fontSize: 9.5,
+      fontSize: TABLE_FONT_PT,
       textColor: [0, 0, 0],
       lineColor: [0, 0, 0],
       lineWidth: 0.2,
       halign: 'center',
       valign: 'middle',
-      cellPadding: 2.5,
+      cellPadding: 2,
     },
     headStyles: {
       fillColor: [242, 244, 247],
       textColor: [0, 0, 0],
       fontStyle: 'bold',
-      fontSize: 9,
+      fontSize: TABLE_FONT_PT,
     },
     columnStyles: {
-      0: { cellWidth: 33 },
-      1: { cellWidth: 33 },
-      2: { cellWidth: 26 },
-      3: { cellWidth: 26 },
-      4: { cellWidth: 42 },
+      0: { cellWidth: 32 },
+      1: { cellWidth: 32 },
+      2: { cellWidth: 26.5 },
+      3: { cellWidth: 26.5 },
+      4: { cellWidth: 43 },
     },
     head: [
       [
@@ -540,9 +538,9 @@ function renderAirMinum(doc: PdfWithAutoTable, data: AirMinumFormData, kopDataUr
         },
         { content: 'Hasil Uji CFU/ml Sampel\nTest Results CFU/ml Sample', colSpan: 2 },
         {
-          content: `Baku Mutu (Requirements):\n${TEMPLATE_TEXT.airMinum.bakuMutuHeader}`,
+          content: `Baku Mutu (Requirements):\n${data.peraturanBakuMutu}`,
           rowSpan: 2,
-          styles: { fontSize: 8, fontStyle: 'normal' },
+          styles: { fontSize: TABLE_FONT_PT, fontStyle: 'normal' },
         },
       ],
       [
@@ -581,7 +579,7 @@ function renderAirMinum(doc: PdfWithAutoTable, data: AirMinumFormData, kopDataUr
   y = (doc.lastAutoTable?.finalY ?? y + 40) + 7;
   const contentW = A4_W - marginL - marginR;
 
-  y = ensureSpaceOrAddPage(doc, y, 24, topY, kopDataUrl);
+  y = ensureSpaceOrAddPage(doc, y, 28, topY, kopDataUrl);
   y = drawWrappedSpans(
     doc,
     [
@@ -589,40 +587,39 @@ function renderAirMinum(doc: PdfWithAutoTable, data: AirMinumFormData, kopDataUr
       { text: TEMPLATE_TEXT.airMinum.methodInfoEn, italics: true },
       { text: TEMPLATE_TEXT.airMinum.methodMid },
       { text: TEMPLATE_TEXT.airMinum.methodTestEn, italics: true },
-      { text: TEMPLATE_TEXT.airMinum.methodBodyBeforeItalic },
-      { text: TEMPLATE_TEXT.airMinum.methodItalic, italics: true },
-      { text: TEMPLATE_TEXT.airMinum.methodSuffix },
+      { text: TEMPLATE_TEXT.airMinum.methodClosePrefix },
+      ...splitItalicScientificTerms(data.metodePengujian),
     ],
     marginL,
     y,
     contentW,
-    4.6,
-    10,
+    4.9,
+    BODY_FONT_PT,
   );
   y += 2;
 
   doc.setFont('times', 'normal');
-  doc.setFontSize(10);
+  doc.setFontSize(BODY_FONT_PT);
   doc.text(TEMPLATE_TEXT.airMinum.noteId, marginL, y);
   doc.setFont('times', 'italic');
-  doc.text(TEMPLATE_TEXT.airMinum.noteEn, marginL, y + 4.5);
+  doc.text(TEMPLATE_TEXT.airMinum.noteEn, marginL, y + 4.9);
 
-  drawSignatureBlock(doc, y + 14, data.signature, marginL, marginR, topY, kopDataUrl, 10);
+  drawSignatureBlock(doc, y + 14, data.signature, marginL, marginR, topY, kopDataUrl, BODY_FONT_PT);
 }
 
 function renderKimiaAir(doc: PdfWithAutoTable, data: KimiaAirFormData, kopDataUrl: string): void {
   const marginL = MARGIN_LEFT;
   const marginR = MARGIN_RIGHT;
-  const topY = 43;
+  const topY = 46;
   const contentW = A4_W - marginL - marginR;
 
-  let y = drawTitleAndNumber(doc, topY, formatLetterNumber(data.letterNumber, 'title'), false, true);
+  let y = drawTitleAndNumber(doc, topY, formatLetterNumber(data.letterNumber));
   y = drawMetadataRows(
     doc,
     y,
     marginL,
     marginR,
-    31,
+    38,
     [
       { label: 'Jenis air', value: normalizeAbbreviationDots(data.jenisAir) },
       { label: 'Berasal dari', value: normalizeAbbreviationDots(data.berasalDari) },
@@ -633,17 +630,20 @@ function renderKimiaAir(doc: PdfWithAutoTable, data: KimiaAirFormData, kopDataUr
       },
       { label: 'Lokasi pengambilan', value: normalizeAbbreviationDots(data.lokasiPengambilan) },
     ],
-    9,
-    0.45,
+    BODY_FONT_PT,
+    1.0,
   );
 
   doc.setFont('times', 'bold');
-  doc.setFontSize(9);
-  doc.text(TEMPLATE_TEXT.kimiaAir.subtitleLine1, CONTENT_CENTER_X, y + 1, { align: 'center' });
-  doc.setFontSize(8.3);
-  doc.text(TEMPLATE_TEXT.kimiaAir.subtitleLine2, CONTENT_CENTER_X, y + 4.4, { align: 'center' });
-  doc.text(TEMPLATE_TEXT.kimiaAir.subtitleLine3, CONTENT_CENTER_X, y + 7.8, { align: 'center' });
-  y += 10;
+  doc.setFontSize(BODY_FONT_PT);
+  doc.text(TEMPLATE_TEXT.kimiaAir.subtitleLine1, CONTENT_CENTER_X, y + 1.4, { align: 'center' });
+  const subLines = data.peraturanSubjudul
+    .split(/\r?\n/)
+    .flatMap((raw) => doc.splitTextToSize(raw, CONTENT_W) as string[]);
+  subLines.forEach((line, idx) => {
+    doc.text(line, CONTENT_CENTER_X, y + 5.9 + idx * 4.5, { align: 'center' });
+  });
+  y += 4.9 + Math.max(1, subLines.length) * 4.5;
 
   const bodyRows: RowInput[] = [];
   for (const group of data.groups) {
@@ -652,7 +652,12 @@ function renderKimiaAir(doc: PdfWithAutoTable, data: KimiaAirFormData, kopDataUr
       { content: '', styles: { fillColor: [250, 250, 250] } },
       {
         content: group.title,
-        styles: { fillColor: [250, 250, 250], fontStyle: 'bold', halign: 'left', fontSize: 8.3 },
+        styles: {
+          fillColor: [250, 250, 250],
+          fontStyle: 'bold',
+          halign: 'left',
+          fontSize: TABLE_FONT_PT,
+        },
       },
       { content: '', styles: { fillColor: [250, 250, 250] } },
       { content: '', styles: { fillColor: [250, 250, 250] } },
@@ -666,15 +671,15 @@ function renderKimiaAir(doc: PdfWithAutoTable, data: KimiaAirFormData, kopDataUr
         `${idx + 1}.`,
         {
           content: normalizeAbbreviationDots(param.name),
-          styles: { halign: 'left', fontSize: 8.3 },
+          styles: { halign: 'left', fontSize: TABLE_FONT_PT },
         },
         param.unit,
         param.maxLimit,
-        { content: param.method, styles: { fontSize: 7.2 } },
+        { content: param.method, styles: { fontSize: TABLE_FONT_PT } },
         normalizeDecimalComma(param.result),
         {
           content: normalizeAbbreviationDots(param.note),
-          styles: { halign: 'left', fontSize: 7.2 },
+          styles: { halign: 'left', fontSize: TABLE_FONT_PT },
         },
       ]);
     });
@@ -688,28 +693,28 @@ function renderKimiaAir(doc: PdfWithAutoTable, data: KimiaAirFormData, kopDataUr
     rowPageBreak: 'avoid',
     styles: {
       font: 'times',
-      fontSize: 7.8,
+      fontSize: TABLE_FONT_PT,
       textColor: [0, 0, 0],
       lineColor: [0, 0, 0],
       lineWidth: 0.2,
       halign: 'center',
       valign: 'middle',
-      cellPadding: { top: 0.6, bottom: 0.6, left: 1.3, right: 1.3 },
+      cellPadding: { top: 1.2, bottom: 1.2, left: 1.3, right: 1.3 },
     },
     headStyles: {
       fillColor: [242, 244, 247],
       textColor: [0, 0, 0],
       fontStyle: 'bold',
-      fontSize: 7.9,
+      fontSize: TABLE_FONT_PT,
     },
     columnStyles: {
-      0: { cellWidth: 8 },
-      1: { cellWidth: 38 },
-      2: { cellWidth: 15 },
+      0: { cellWidth: 10 },
+      1: { cellWidth: 35 },
+      2: { cellWidth: 17 },
       3: { cellWidth: 28 },
       4: { cellWidth: 26 },
       5: { cellWidth: 22 },
-      6: { cellWidth: 23 },
+      6: { cellWidth: 22 },
     },
     head: [
       [
@@ -730,16 +735,16 @@ function renderKimiaAir(doc: PdfWithAutoTable, data: KimiaAirFormData, kopDataUr
     },
   });
 
-  y = (doc.lastAutoTable?.finalY ?? y + 60) + 3.5;
-  y = ensureSpaceOrAddPage(doc, y, 12, topY, kopDataUrl);
+  y = (doc.lastAutoTable?.finalY ?? y + 60) + 5;
+  y = ensureSpaceOrAddPage(doc, y, 16, topY, kopDataUrl);
 
   doc.setFont('times', 'normal');
-  doc.setFontSize(8.7);
+  doc.setFontSize(BODY_FONT_PT);
   doc.text(TEMPLATE_TEXT.kimiaAir.noteId, marginL, y);
 
   doc.setFont('times', 'bold');
   const labelKesimpulan = 'Kesimpulan:';
-  doc.text(labelKesimpulan, marginL, y + 4);
+  doc.text(labelKesimpulan, marginL, y + 4.9);
   const labelW = doc.getTextWidth(labelKesimpulan) + getSpaceWidth(doc);
 
   doc.setFont('times', 'normal');
@@ -747,10 +752,19 @@ function renderKimiaAir(doc: PdfWithAutoTable, data: KimiaAirFormData, kopDataUr
     normalizeAbbreviationDots(data.kesimpulan),
     contentW - labelW,
   );
-  doc.text(conclLines, marginL + labelW, y + 4);
-  const afterConclY = y + 4 + conclLines.length * 3.7 + 4;
+  doc.text(conclLines, marginL + labelW, y + 4.9);
+  const afterConclY = y + 4.9 + conclLines.length * 4.5 + 4.8;
 
-  drawSignatureBlock(doc, afterConclY, data.signature, marginL, marginR, topY, kopDataUrl, 9.5, true);
+  drawSignatureBlock(
+    doc,
+    afterConclY,
+    data.signature,
+    marginL,
+    marginR,
+    topY,
+    kopDataUrl,
+    BODY_FONT_PT,
+  );
 }
 
 function renderMakanan(doc: PdfWithAutoTable, data: MakananFormData, kopDataUrl: string): void {
@@ -759,13 +773,13 @@ function renderMakanan(doc: PdfWithAutoTable, data: MakananFormData, kopDataUrl:
   const topY = 46;
   const contentW = A4_W - marginL - marginR;
 
-  let y = drawTitleAndNumber(doc, topY, formatLetterNumber(data.letterNumber, 'upper'), true);
+  let y = drawTitleAndNumber(doc, topY, formatLetterNumber(data.letterNumber));
   y = drawMetadataRows(
     doc,
     y,
     marginL,
     marginR,
-    48,
+    54,
     [
       {
         label: 'Jenis Sampel',
@@ -788,7 +802,7 @@ function renderMakanan(doc: PdfWithAutoTable, data: MakananFormData, kopDataUrl:
         value: formatIndonesianLongDate(data.diterimaTanggalIso),
       },
     ],
-    10,
+    BODY_FONT_PT,
   );
 
   const sampleCell = formatQuotedSampleCell(
@@ -801,7 +815,7 @@ function renderMakanan(doc: PdfWithAutoTable, data: MakananFormData, kopDataUrl:
 
   const styledHead: Record<string, { lines: ReadonlyArray<ReadonlyArray<TextSpan>>; fontSize: number }> = {
     '0:0': {
-      fontSize: 9,
+      fontSize: TABLE_FONT_PT,
       lines: [
         [{ text: 'Jenis Makanan &', bold: true }],
         [{ text: 'Titik Pengambilan Sampel', bold: true }],
@@ -809,7 +823,7 @@ function renderMakanan(doc: PdfWithAutoTable, data: MakananFormData, kopDataUrl:
       ],
     },
     '0:1': {
-      fontSize: 9,
+      fontSize: TABLE_FONT_PT,
       lines: [
         [{ text: 'Diambil Tgl/Jam', bold: true }],
         [{ text: '(Taken date/time)', italics: true }],
@@ -818,15 +832,15 @@ function renderMakanan(doc: PdfWithAutoTable, data: MakananFormData, kopDataUrl:
       ],
     },
     '0:2': {
-      fontSize: 9,
+      fontSize: TABLE_FONT_PT,
       lines: [
         [{ text: 'Hasil Uji CFU/gram Sampel', bold: true }],
         [{ text: 'Test Results CFU/gram Sample', italics: true }],
       ],
     },
     '0:4': {
-      fontSize: 8,
-      lines: buildBakuMutuHeadLines(doc, 'Quality Standard', TEMPLATE_TEXT.makanan.bakuMutuHeader, 43),
+      fontSize: TABLE_FONT_PT,
+      lines: buildBakuMutuHeadLines(doc, 'Quality Standard', data.peraturanBakuMutu, 42),
     },
   };
 
@@ -837,26 +851,26 @@ function renderMakanan(doc: PdfWithAutoTable, data: MakananFormData, kopDataUrl:
     showHead: 'everyPage',
     styles: {
       font: 'times',
-      fontSize: 9.5,
+      fontSize: TABLE_FONT_PT,
       textColor: [0, 0, 0],
       lineColor: [0, 0, 0],
       lineWidth: 0.2,
       halign: 'center',
       valign: 'middle',
-      cellPadding: 2.5,
+      cellPadding: 2,
     },
     headStyles: {
       fillColor: [242, 244, 247],
       textColor: [0, 0, 0],
       fontStyle: 'bold',
-      fontSize: 9,
+      fontSize: TABLE_FONT_PT,
     },
     columnStyles: {
-      0: { cellWidth: 34 },
-      1: { cellWidth: 33 },
-      2: { cellWidth: 25 },
-      3: { cellWidth: 25 },
-      4: { cellWidth: 43 },
+      0: { cellWidth: 33 },
+      1: { cellWidth: 32 },
+      2: { cellWidth: 26.5 },
+      3: { cellWidth: 26.5 },
+      4: { cellWidth: 42 },
     },
     head: [
       [
@@ -870,9 +884,9 @@ function renderMakanan(doc: PdfWithAutoTable, data: MakananFormData, kopDataUrl:
         },
         { content: 'Hasil Uji CFU/gram Sampel\nTest Results CFU/gram Sample', colSpan: 2 },
         {
-          content: `Baku Mutu (Quality Standard):\n${TEMPLATE_TEXT.makanan.bakuMutuHeader}`,
+          content: `Baku Mutu (Quality Standard):\n${data.peraturanBakuMutu}`,
           rowSpan: 2,
-          styles: { fontSize: 8, fontStyle: 'normal' },
+          styles: { fontSize: TABLE_FONT_PT, fontStyle: 'normal' },
         },
       ],
       [
@@ -910,29 +924,29 @@ function renderMakanan(doc: PdfWithAutoTable, data: MakananFormData, kopDataUrl:
 
   y = (doc.lastAutoTable?.finalY ?? y + 40) + 7;
   y = ensureSpaceOrAddPage(doc, y, 28, topY, kopDataUrl);
-  y = drawWrappedSpans(
-    doc,
-    [
-      { text: TEMPLATE_TEXT.makanan.methodPrefix },
-      { text: TEMPLATE_TEXT.makanan.methodTestEn, italics: true },
-      { text: sanitizePdfText(TEMPLATE_TEXT.makanan.methodBodyBeforeItalic) },
-      { text: sanitizePdfText(TEMPLATE_TEXT.makanan.methodEnglishTitle), italics: true },
-    ],
-    marginL,
-    y,
-    contentW,
-    4.5,
-    9.8,
+  const { primaryText: makananPrimary, englishText: makananEn } = splitMethodWithEnglishParts(
+    data.metodePengujian,
+    data.metodePengujianEn,
   );
+  const makananMethodSpans: TextSpan[] = [
+    { text: TEMPLATE_TEXT.makanan.methodPrefix },
+    { text: TEMPLATE_TEXT.makanan.methodTestEn, italics: true },
+    { text: TEMPLATE_TEXT.makanan.methodClosePrefix },
+    { text: sanitizePdfText(makananPrimary) },
+  ];
+  if (makananEn) {
+    makananMethodSpans.push({ text: sanitizePdfText(makananEn), italics: true });
+  }
+  y = drawWrappedSpans(doc, makananMethodSpans, marginL, y, contentW, 4.9, BODY_FONT_PT);
   y += 2;
 
   doc.setFont('times', 'normal');
-  doc.setFontSize(9.8);
+  doc.setFontSize(BODY_FONT_PT);
   doc.text(TEMPLATE_TEXT.makanan.noteId, marginL, y);
   doc.setFont('times', 'italic');
-  doc.text(TEMPLATE_TEXT.makanan.noteEn, marginL, y + 4.5);
+  doc.text(TEMPLATE_TEXT.makanan.noteEn, marginL, y + 4.9);
 
-  drawSignatureBlock(doc, y + 14, data.signature, marginL, marginR, topY, kopDataUrl, 10);
+  drawSignatureBlock(doc, y + 14, data.signature, marginL, marginR, topY, kopDataUrl, BODY_FONT_PT);
 }
 
 function renderUsapAlat(doc: PdfWithAutoTable, data: UsapAlatFormData, kopDataUrl: string): void {
@@ -941,13 +955,13 @@ function renderUsapAlat(doc: PdfWithAutoTable, data: UsapAlatFormData, kopDataUr
   const topY = 46;
   const contentW = A4_W - marginL - marginR;
 
-  let y = drawTitleAndNumber(doc, topY, formatLetterNumber(data.letterNumber, 'upper'), true);
+  let y = drawTitleAndNumber(doc, topY, formatLetterNumber(data.letterNumber));
   y = drawMetadataRows(
     doc,
     y,
     marginL,
     marginR,
-    48,
+    54,
     [
       {
         label: 'Jenis Sampel',
@@ -970,7 +984,7 @@ function renderUsapAlat(doc: PdfWithAutoTable, data: UsapAlatFormData, kopDataUr
         value: formatIndonesianLongDate(data.diterimaTanggalIso),
       },
     ],
-    10,
+    BODY_FONT_PT,
   );
 
   const sampleCell = formatQuotedSampleCell(
@@ -983,7 +997,7 @@ function renderUsapAlat(doc: PdfWithAutoTable, data: UsapAlatFormData, kopDataUr
 
   const styledHead: Record<string, { lines: ReadonlyArray<ReadonlyArray<TextSpan>>; fontSize: number }> = {
     '0:0': {
-      fontSize: 9,
+      fontSize: TABLE_FONT_PT,
       lines: [
         [{ text: 'Jenis Sampel &', bold: true }],
         [{ text: 'Titik Pengambilan Sampel', bold: true }],
@@ -991,7 +1005,7 @@ function renderUsapAlat(doc: PdfWithAutoTable, data: UsapAlatFormData, kopDataUr
       ],
     },
     '0:1': {
-      fontSize: 9,
+      fontSize: TABLE_FONT_PT,
       lines: [
         [{ text: 'Diambil Tgl/Jam', bold: true }],
         [{ text: '(Taken date/time)', italics: true }],
@@ -1000,7 +1014,7 @@ function renderUsapAlat(doc: PdfWithAutoTable, data: UsapAlatFormData, kopDataUr
       ],
     },
     '0:2': {
-      fontSize: 9,
+      fontSize: TABLE_FONT_PT,
       lines: [
         [{ text: 'Jumlah Koloni/cm²', bold: true }],
         [{ text: 'Total Colony/cm²', italics: true }],
@@ -1008,8 +1022,8 @@ function renderUsapAlat(doc: PdfWithAutoTable, data: UsapAlatFormData, kopDataUr
       ],
     },
     '0:3': {
-      fontSize: 8,
-      lines: buildBakuMutuHeadLines(doc, 'Quality Standard', TEMPLATE_TEXT.usapAlat.bakuMutuHeader, 46),
+      fontSize: TABLE_FONT_PT,
+      lines: buildBakuMutuHeadLines(doc, 'Quality Standard', data.peraturanBakuMutu, 46),
     },
   };
 
@@ -1020,24 +1034,24 @@ function renderUsapAlat(doc: PdfWithAutoTable, data: UsapAlatFormData, kopDataUr
     showHead: 'everyPage',
     styles: {
       font: 'times',
-      fontSize: 9.5,
+      fontSize: TABLE_FONT_PT,
       textColor: [0, 0, 0],
       lineColor: [0, 0, 0],
       lineWidth: 0.2,
       halign: 'center',
       valign: 'middle',
-      cellPadding: 2.5,
+      cellPadding: 2,
     },
     headStyles: {
       fillColor: [242, 244, 247],
       textColor: [0, 0, 0],
       fontStyle: 'bold',
-      fontSize: 9,
+      fontSize: TABLE_FONT_PT,
     },
     columnStyles: {
-      0: { cellWidth: 40 },
-      1: { cellWidth: 37 },
-      2: { cellWidth: 37 },
+      0: { cellWidth: 39 },
+      1: { cellWidth: 36 },
+      2: { cellWidth: 39 },
       3: { cellWidth: 46 },
     },
     head: [
@@ -1046,8 +1060,8 @@ function renderUsapAlat(doc: PdfWithAutoTable, data: UsapAlatFormData, kopDataUr
         'Diambil Tgl/Jam\n(Taken date/time)\nDiperiksa Tgl/Jam\n(Examined date/time)',
         'Jumlah Koloni/cm²\nTotal Colony/cm²\n(CFU/cm²)',
         {
-          content: `Baku Mutu (Quality Standard):\n${TEMPLATE_TEXT.usapAlat.bakuMutuHeader}`,
-          styles: { fontSize: 8, fontStyle: 'normal' },
+          content: `Baku Mutu (Quality Standard):\n${data.peraturanBakuMutu}`,
+          styles: { fontSize: TABLE_FONT_PT, fontStyle: 'normal' },
         },
       ],
     ],
@@ -1079,32 +1093,386 @@ function renderUsapAlat(doc: PdfWithAutoTable, data: UsapAlatFormData, kopDataUr
   });
 
   y = (doc.lastAutoTable?.finalY ?? y + 40) + 7;
-  y = ensureSpaceOrAddPage(doc, y, 24, topY, kopDataUrl);
+  y = ensureSpaceOrAddPage(doc, y, 28, topY, kopDataUrl);
+  const { primaryText: usapPrimary, englishText: usapEn } = splitMethodWithEnglishParts(
+    data.metodePengujian,
+    data.metodePengujianEn,
+  );
+  const usapMethodSpans: TextSpan[] = [
+    { text: TEMPLATE_TEXT.usapAlat.methodPrefix },
+    { text: TEMPLATE_TEXT.usapAlat.methodInfoEn, italics: true },
+    { text: TEMPLATE_TEXT.usapAlat.methodMid },
+    { text: TEMPLATE_TEXT.usapAlat.methodTestEn, italics: true },
+    { text: TEMPLATE_TEXT.usapAlat.methodClosePrefix },
+    { text: sanitizePdfText(usapPrimary) },
+  ];
+  if (usapEn) {
+    usapMethodSpans.push({ text: sanitizePdfText(usapEn), italics: true });
+  }
+  y = drawWrappedSpans(doc, usapMethodSpans, marginL, y, contentW, 4.9, BODY_FONT_PT);
+  y += 2;
+
+  doc.setFont('times', 'normal');
+  doc.setFontSize(BODY_FONT_PT);
+  doc.text(TEMPLATE_TEXT.usapAlat.noteId, marginL, y);
+  doc.setFont('times', 'italic');
+  doc.text(TEMPLATE_TEXT.usapAlat.noteEn, marginL, y + 4.9);
+
+  drawSignatureBlock(doc, y + 14, data.signature, marginL, marginR, topY, kopDataUrl, BODY_FONT_PT);
+}
+
+function renderMikroUdara(
+  doc: PdfWithAutoTable,
+  data: MikroUdaraFormData,
+  kopDataUrl: string,
+): void {
+  const marginL = MARGIN_LEFT;
+  const marginR = MARGIN_RIGHT;
+  const topY = 46;
+  const contentW = A4_W - marginL - marginR;
+
+  let y = drawTitleAndNumber(doc, topY, formatLetterNumber(data.letterNumber));
+  y = drawMetadataRows(
+    doc,
+    y,
+    marginL,
+    marginR,
+    63,
+    [
+      {
+        label: 'Berasal dari',
+        italicPart: 'Derived from',
+        value: normalizeAbbreviationDots(data.berasalDari),
+      },
+      {
+        label: 'Lokasi Sampling',
+        italicPart: 'Sampling location',
+        value: normalizeAbbreviationDots(data.lokasiSampling),
+      },
+      {
+        label: 'Tanggal Sampling',
+        italicPart: 'Date of Sampling',
+        value: formatIndonesianLongDate(data.tanggalSamplingIso),
+      },
+    ],
+    BODY_FONT_PT,
+  );
+
   y = drawWrappedSpans(
     doc,
     [
-      { text: TEMPLATE_TEXT.usapAlat.methodPrefix },
-      { text: TEMPLATE_TEXT.usapAlat.methodInfoEn, italics: true },
-      { text: TEMPLATE_TEXT.usapAlat.methodMid },
-      { text: TEMPLATE_TEXT.usapAlat.methodTestEn, italics: true },
-      { text: TEMPLATE_TEXT.usapAlat.methodBodyPrefix },
-      { text: TEMPLATE_TEXT.usapAlat.methodEnglishTitle, italics: true },
+      { text: 'Hasil uji sebagai berikut (' },
+      { text: 'Results as follow', italics: true },
+      { text: '):' },
+    ],
+    marginL,
+    y + 0.5,
+    contentW,
+    4.9,
+    BODY_FONT_PT,
+  );
+
+  const styledHead: Record<string, { lines: ReadonlyArray<ReadonlyArray<TextSpan>>; fontSize: number }> = {
+    '0:4': {
+      fontSize: TABLE_FONT_PT,
+      lines: [
+        [
+          { text: 'Hasil (', bold: true },
+          { text: 'Results', bold: true, italics: true },
+          { text: ')', bold: true },
+        ],
+      ],
+    },
+  };
+
+  const bodyRows: RowInput[] = [
+    [
+      '',
+      { content: data.groupTitle, styles: { fontStyle: 'bold', halign: 'left' } },
+      '',
+      '',
+      '',
+      '',
+    ],
+    ...data.parameters.map(
+      (param, idx): RowInput => [
+        String(idx + 1),
+        { content: normalizeAbbreviationDots(param.name), styles: { halign: 'left' } },
+        param.method,
+        param.bakuMutu,
+        normalizeDecimalComma(param.result),
+        { content: normalizeAbbreviationDots(param.note), styles: { halign: 'left' } },
+      ],
+    ),
+  ];
+
+  autoTable(doc, {
+    startY: y + 1,
+    margin: { top: topY, left: marginL, right: marginR, bottom: TABLE_BOTTOM_MARGIN },
+    theme: 'grid',
+    showHead: 'everyPage',
+    rowPageBreak: 'avoid',
+    styles: {
+      font: 'times',
+      fontSize: TABLE_FONT_PT,
+      textColor: [0, 0, 0],
+      lineColor: [0, 0, 0],
+      lineWidth: 0.2,
+      halign: 'center',
+      valign: 'middle',
+      cellPadding: 2,
+    },
+    headStyles: {
+      fillColor: [242, 244, 247],
+      textColor: [0, 0, 0],
+      fontStyle: 'bold',
+      fontSize: TABLE_FONT_PT,
+    },
+    columnStyles: {
+      0: { cellWidth: 10 },
+      1: { cellWidth: 42 },
+      2: { cellWidth: 24 },
+      3: { cellWidth: 24 },
+      4: { cellWidth: 29 },
+      5: { cellWidth: 31 },
+    },
+    head: [['No.', 'Parameter', 'Metode', 'Baku Mutu', 'Hasil (Results)', 'Keterangan']],
+    body: bodyRows,
+    willDrawCell: (hookData) => {
+      if (hookData.section === 'head') {
+        const key = `${hookData.row.index}:${hookData.column.index}`;
+        if (styledHead[key]) hookData.cell.text = [];
+      }
+    },
+    didDrawCell: (hookData) => {
+      if (hookData.section === 'head') {
+        const spec = styledHead[`${hookData.row.index}:${hookData.column.index}`];
+        if (spec) drawStyledHeaderLines(doc, hookData, spec.lines, spec.fontSize);
+      }
+    },
+    willDrawPage: (hookData) => {
+      if (hookData.pageNumber > 1) {
+        drawKopBackground(doc, kopDataUrl);
+      }
+    },
+  });
+
+  y = (doc.lastAutoTable?.finalY ?? y + 35) + 6;
+  y = ensureSpaceOrAddPage(doc, y, 36, topY, kopDataUrl);
+
+  const t = TEMPLATE_TEXT.mikroUdara;
+  y = drawWrappedSpans(
+    doc,
+    [
+      { text: t.notePrefix },
+      { text: t.noteEn, italics: true },
+      { text: t.noteSuffix },
     ],
     marginL,
     y,
     contentW,
-    4.6,
-    10,
+    4.9,
+    BODY_FONT_PT,
   );
-  y += 2;
+  y += 1.2;
 
   doc.setFont('times', 'normal');
-  doc.setFontSize(10);
-  doc.text(TEMPLATE_TEXT.usapAlat.noteId, marginL, y);
-  doc.setFont('times', 'italic');
-  doc.text(TEMPLATE_TEXT.usapAlat.noteEn, marginL, y + 4.5);
+  doc.setFontSize(BODY_FONT_PT);
+  const regLines = doc.splitTextToSize(`Baku Mutu: ${data.peraturanBakuMutu}`, contentW) as string[];
+  doc.text(regLines, marginL, y);
+  y += regLines.length * 4.9 + 2;
 
-  drawSignatureBlock(doc, y + 14, data.signature, marginL, marginR, topY, kopDataUrl, 10);
+  const conclText = `Kesimpulan: ${normalizeAbbreviationDots(data.kesimpulan)}`;
+  const padX = 2.5;
+  const conclLines = doc.splitTextToSize(conclText, contentW - padX * 2) as string[];
+  const boxH = 4.6 + (conclLines.length - 1) * 4.9 + 3.4;
+  y = ensureSpaceOrAddPage(doc, y, boxH + 6, topY, kopDataUrl);
+
+  doc.setDrawColor(0, 0, 0);
+  doc.setLineWidth(0.25);
+  doc.rect(marginL, y, contentW, boxH, 'S');
+  conclLines.forEach((line, idx) => {
+    doc.text(line, marginL + padX, y + 5.1 + idx * 4.9);
+  });
+
+  drawSignatureBlock(
+    doc,
+    y + boxH + 10,
+    data.signature,
+    marginL,
+    marginR,
+    topY,
+    kopDataUrl,
+    BODY_FONT_PT,
+  );
+}
+
+function drawCenteredSpanLine(doc: jsPDF, spans: ReadonlyArray<TextSpan>, centerY: number): void {
+  const totalW = spans.reduce(
+    (sum, s) => sum + measureSpanText(doc, s.text, s.bold, s.italics),
+    0,
+  );
+  let cursorX = CONTENT_CENTER_X - totalW / 2;
+  for (const s of spans) {
+    const style = s.bold && s.italics ? 'bolditalic' : s.bold ? 'bold' : s.italics ? 'italic' : 'normal';
+    doc.setFont('times', style);
+    doc.text(s.text, cursorX, centerY);
+    cursorX += measureSpanText(doc, s.text, s.bold, s.italics);
+  }
+}
+
+function renderKimiaMakanan(
+  doc: PdfWithAutoTable,
+  data: KimiaMakananFormData,
+  kopDataUrl: string,
+): void {
+  const marginL = MARGIN_LEFT;
+  const marginR = MARGIN_RIGHT;
+  const topY = 46;
+  const contentW = A4_W - marginL - marginR;
+
+  let y = drawTitleAndNumber(doc, topY, formatLetterNumber(data.letterNumber));
+  y = drawMetadataRows(
+    doc,
+    y,
+    marginL,
+    marginR,
+    63,
+    [
+      {
+        label: 'Jenis Sampel',
+        italicPart: 'Sample types',
+        value: normalizeAbbreviationDots(data.jenisSampel),
+      },
+      {
+        label: 'Jenis Makanan',
+        italicPart: 'Food types',
+        value: normalizeAbbreviationDots(data.jenisMakanan),
+      },
+      {
+        label: 'Berasal dari',
+        italicPart: 'Derived from',
+        value: normalizeAbbreviationDots(data.berasalDari),
+      },
+      {
+        label: 'Diambil/dikirim oleh',
+        italicPart: 'Taken/sent by',
+        value: normalizeAbbreviationDots(data.petugas),
+      },
+      {
+        label: 'Diterima tanggal',
+        italicPart: 'Received on',
+        value: formatIndonesianLongDate(data.diterimaTanggalIso),
+      },
+    ],
+    BODY_FONT_PT,
+  );
+
+  y = drawWrappedSpans(
+    doc,
+    [
+      { text: 'Hasil uji sebagai berikut (' },
+      { text: 'Results as follow', italics: true },
+      { text: '):' },
+    ],
+    marginL,
+    y + 0.5,
+    contentW,
+    4.9,
+    BODY_FONT_PT,
+  );
+
+  doc.setFontSize(BODY_FONT_PT);
+  const regRawLines = data.peraturanBakuMutu.split(/\r?\n/);
+  const prefixSpans: TextSpan[] = [
+    { text: 'Baku Mutu (', bold: true },
+    { text: 'Requirements', bold: true, italics: true },
+    { text: '): ', bold: true },
+  ];
+  const prefixW = prefixSpans.reduce(
+    (sum, s) => sum + measureSpanText(doc, s.text, s.bold, s.italics),
+    0,
+  );
+  doc.setFont('times', 'bold');
+  const firstWrapped = doc.splitTextToSize(
+    regRawLines[0] ?? '',
+    Math.max(30, contentW - prefixW),
+  ) as string[];
+  const firstSpans: TextSpan[] = [...prefixSpans, { text: firstWrapped[0] ?? '', bold: true }];
+  y += 2;
+  drawCenteredSpanLine(doc, firstSpans, y);
+  doc.setFont('times', 'bold');
+  const remainingLines = [
+    ...firstWrapped.slice(1),
+    ...regRawLines.slice(1).flatMap((line) => doc.splitTextToSize(line, contentW) as string[]),
+  ];
+  remainingLines.forEach((line, idx) => {
+    doc.text(line, CONTENT_CENTER_X, y + 4.6 * (idx + 1), { align: 'center' });
+  });
+  y += 4.6 * remainingLines.length + 2.5;
+
+  autoTable(doc, {
+    startY: y,
+    margin: { top: topY, left: marginL, right: marginR, bottom: TABLE_BOTTOM_MARGIN },
+    theme: 'grid',
+    showHead: 'everyPage',
+    rowPageBreak: 'avoid',
+    styles: {
+      font: 'times',
+      fontSize: TABLE_FONT_PT,
+      textColor: [0, 0, 0],
+      lineColor: [0, 0, 0],
+      lineWidth: 0.2,
+      halign: 'center',
+      valign: 'middle',
+      cellPadding: 2,
+    },
+    headStyles: {
+      fillColor: [242, 244, 247],
+      textColor: [0, 0, 0],
+      fontStyle: 'bold',
+      fontSize: TABLE_FONT_PT,
+    },
+    columnStyles: {
+      0: { cellWidth: 11 },
+      1: { cellWidth: 39 },
+      2: { cellWidth: 38 },
+      3: { cellWidth: 37 },
+      4: { cellWidth: 35 },
+    },
+    head: [
+      [
+        'No.',
+        'Parameter yang diperiksa',
+        'Metode Pengujian',
+        'Kadar yang Diperbolehkan',
+        'Hasil Pengujian',
+      ],
+    ],
+    body: data.parameters.map((param, idx): RowInput => [
+      `${idx + 1}.`,
+      normalizeAbbreviationDots(param.name),
+      { content: param.method, styles: { fontStyle: 'italic' } },
+      param.maxLimit,
+      param.result,
+    ]),
+    willDrawPage: (hookData) => {
+      if (hookData.pageNumber > 1) {
+        drawKopBackground(doc, kopDataUrl);
+      }
+    },
+  });
+
+  y = (doc.lastAutoTable?.finalY ?? y + 30) + 6;
+  y = ensureSpaceOrAddPage(doc, y, 20, topY, kopDataUrl);
+
+  doc.setFont('times', 'normal');
+  doc.setFontSize(BODY_FONT_PT);
+  doc.text(TEMPLATE_TEXT.kimiaMakanan.noteId, marginL, y);
+  doc.setFont('times', 'italic');
+  doc.text(TEMPLATE_TEXT.kimiaMakanan.noteEn, marginL, y + 4.9);
+
+  drawSignatureBlock(doc, y + 14, data.signature, marginL, marginR, topY, kopDataUrl, BODY_FONT_PT);
 }
 
 export async function generateLhuPdf(payload: AnyLhuPayload): Promise<Uint8Array> {
@@ -1127,8 +1495,12 @@ export async function generateLhuPdf(payload: AnyLhuPayload): Promise<Uint8Array
     renderKimiaAir(doc, payload.data, kopDataUrl);
   } else if (payload.type === 'makanan') {
     renderMakanan(doc, payload.data, kopDataUrl);
-  } else {
+  } else if (payload.type === 'usap_alat') {
     renderUsapAlat(doc, payload.data, kopDataUrl);
+  } else if (payload.type === 'mikro_udara') {
+    renderMikroUdara(doc, payload.data, kopDataUrl);
+  } else {
+    renderKimiaMakanan(doc, payload.data, kopDataUrl);
   }
 
   // Draw official disclaimer + anti-gratifikasi Kemenkes footer box on EVERY page

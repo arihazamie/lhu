@@ -197,3 +197,77 @@ export function SignatureSection<T extends BaseReportFields>({
     </fieldset>
   );
 }
+
+interface RegulationFieldsBase extends BaseReportFields {
+  peraturanBakuMutu: string;
+  metodePengujian: string;
+  metodePengujianEn?: string;
+}
+
+interface RegulationFieldsSectionProps<T extends RegulationFieldsBase> {
+  register: UseFormRegister<T>;
+  errors: FieldErrors<T>;
+  hasEnglishMethod?: boolean;
+  onResetDefaults: () => void;
+}
+
+export function RegulationFieldsSection<T extends RegulationFieldsBase>({
+  register,
+  errors,
+  hasEnglishMethod = false,
+  onResetDefaults,
+}: RegulationFieldsSectionProps<T>) {
+  const regError = (errors.peraturanBakuMutu as { message?: string } | undefined)?.message;
+  const methodError = (errors.metodePengujian as { message?: string } | undefined)?.message;
+
+  return (
+    <fieldset className="lhu-fieldset">
+      <legend className="lhu-legend">
+        <span>Standar &amp; metode pengujian</span>
+        <button
+          type="button"
+          onClick={onResetDefaults}
+          className="border-0 bg-transparent p-0 text-[12px] font-medium text-[var(--mute)] hover:text-[var(--ink)] cursor-pointer"
+          title="Kembalikan teks peraturan dan metode ke bawaan"
+        >
+          Reset bawaan
+        </button>
+      </legend>
+
+      <div className="space-y-3">
+        <div>
+          <label className="lhu-label">Dasar peraturan baku mutu</label>
+          <textarea
+            rows={2}
+            {...register('peraturanBakuMutu' as Path<T>)}
+            className={`lhu-input min-h-[58px] resize-y ${regError ? 'is-error' : ''}`}
+          />
+          {regError && <p className="lhu-error">{regError}</p>}
+        </div>
+
+        <div>
+          <label className="lhu-label">Metode pengujian</label>
+          <textarea
+            rows={2}
+            {...register('metodePengujian' as Path<T>)}
+            className={`lhu-input min-h-[54px] resize-y ${methodError ? 'is-error' : ''}`}
+          />
+          {methodError && <p className="lhu-error">{methodError}</p>}
+        </div>
+
+        {hasEnglishMethod && (
+          <div>
+            <label className="lhu-label">
+              Judul metode bahasa Inggris <em>(miring, opsional)</em>
+            </label>
+            <textarea
+              rows={2}
+              {...register('metodePengujianEn' as Path<T>)}
+              className="lhu-input min-h-[54px] resize-y"
+            />
+          </div>
+        )}
+      </div>
+    </fieldset>
+  );
+}

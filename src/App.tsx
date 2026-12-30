@@ -7,14 +7,18 @@ import {
   createDefaultFisikaAir,
   createDefaultFisikaGroups,
   createDefaultKimiaAir,
+  createDefaultKimiaMakanan,
   createDefaultMakanan,
+  createDefaultMikroUdara,
   createDefaultUsapAlat,
 } from './constants/templates';
 import type {
   AirMinumFormData,
   AnyLhuPayload,
   KimiaAirFormData,
+  KimiaMakananFormData,
   MakananFormData,
+  MikroUdaraFormData,
   ReportType,
   UsapAlatFormData,
 } from './types/lhu';
@@ -32,16 +36,24 @@ import {
 } from './utils/inputHistory';
 import {
   applySharedToAirMinum,
+  applySharedToKimiaMakanan,
   applySharedToMakanan,
+  applySharedToMikroUdara,
   applySharedToUsapAlat,
   applySharedToWater,
   fetchRemoteSharedConfig,
+  getKimiaMakananStructureSignature,
+  getMikroUdaraStructureSignature,
   getSimpleStructureSignature,
   getWaterStructureSignature,
   loadAppliedTemplateVersions,
   loadLocalSharedConfig,
+  mergeKimiaMakananParameters,
+  mergeMikroUdaraParameters,
   mergeWaterGroupsWithTemplate,
   pushRemoteSharedConfig,
+  sanitizeKimiaMakananParameters,
+  sanitizeMikroUdaraParameters,
   sanitizeWaterGroupsForTemplate,
   saveAppliedTemplateVersions,
   saveLocalSharedConfig,
@@ -54,7 +66,9 @@ import { saveBinaryFileWeb } from './utils/fileDownload';
 import {
   airMinumSchema,
   kimiaAirSchema,
+  kimiaMakananSchema,
   makananSchema,
+  mikroUdaraSchema,
   usapAlatSchema,
 } from './utils/validation';
 import { A4LivePreview } from './components/A4LivePreview';
@@ -62,7 +76,9 @@ import { AirMinumForm } from './components/AirMinumForm';
 import { WilkerDatalist } from './components/CommonFieldsSection';
 import { HeaderBar } from './components/HeaderBar';
 import { KimiaAirForm } from './components/KimiaAirForm';
+import { KimiaMakananForm } from './components/KimiaMakananForm';
 import { MakananForm } from './components/MakananForm';
+import { MikroUdaraForm } from './components/MikroUdaraForm';
 import { ToastBanner, type ToastMessage } from './components/ToastBanner';
 import { UsapAlatForm } from './components/UsapAlatForm';
 
@@ -150,13 +166,47 @@ export function App() {
       ),
     [initialShared],
   );
+  const initialMikroUdara = useMemo(
+    () =>
+      loadDraft(
+        'mikro_udara',
+        applySharedToMikroUdara(createDefaultMikroUdara(), initialShared),
+      ),
+    [initialShared],
+  );
+  const initialKimiaMakanan = useMemo(
+    () =>
+      loadDraft(
+        'kimia_makanan',
+        applySharedToKimiaMakanan(createDefaultKimiaMakanan(), initialShared),
+      ),
+    [initialShared],
+  );
 
   const lastTemplateSigsRef = useRef<Record<ReportType, string>>({
-    air_minum: getSimpleStructureSignature(initialAirMinum.jenisSampel, initialAirMinum.bakuMutu),
-    kimia_air: getWaterStructureSignature(initialKimiaAir.jenisAir, initialKimiaAir.groups),
-    fisika_air: getWaterStructureSignature(initialFisikaAir.jenisAir, initialFisikaAir.groups),
-    makanan: getSimpleStructureSignature(initialMakanan.jenisSampel, initialMakanan.bakuMutu),
-    usap_alat: getSimpleStructureSignature(initialUsapAlat.jenisSampel, initialUsapAlat.bakuMutu),
+    air_minum: getSimpleStructureSignature(initialAirMinum),
+    kimia_air: getWaterStructureSignature(
+      initialKimiaAir.jenisAir,
+      initialKimiaAir.peraturanSubjudul,
+      initialKimiaAir.groups,
+    ),
+    fisika_air: getWaterStructureSignature(
+      initialFisikaAir.jenisAir,
+      initialFisikaAir.peraturanSubjudul,
+      initialFisikaAir.groups,
+    ),
+    makanan: getSimpleStructureSignature(initialMakanan),
+    usap_alat: getSimpleStructureSignature(initialUsapAlat),
+    mikro_udara: getMikroUdaraStructureSignature(
+      initialMikroUdara.groupTitle,
+      initialMikroUdara.peraturanBakuMutu,
+      initialMikroUdara.parameters,
+    ),
+    kimia_makanan: getKimiaMakananStructureSignature(
+      initialKimiaMakanan.jenisSampel,
+      initialKimiaMakanan.peraturanBakuMutu,
+      initialKimiaMakanan.parameters,
+    ),
   });
 
   const airMinumForm = useForm<AirMinumFormData>({
@@ -189,6 +239,18 @@ export function App() {
     mode: 'onBlur',
   });
 
+  const mikroUdaraForm = useForm<MikroUdaraFormData>({
+    resolver: zodResolver(mikroUdaraSchema),
+    defaultValues: initialMikroUdara,
+    mode: 'onBlur',
+  });
+
+  const kimiaMakananForm = useForm<KimiaMakananFormData>({
+    resolver: zodResolver(kimiaMakananSchema),
+    defaultValues: initialKimiaMakanan,
+    mode: 'onBlur',
+  });
+
   const applyRemoteConfig = useCallback(
     (remote: SharedConfigState) => {
       sharedConfigRef.current = remote;
@@ -213,11 +275,19 @@ export function App() {
         if (remoteAir && remoteAir.updatedAt > (nextVersions.air_minum ?? 0)) {
           airMinumForm.setValue('jenisSampel', remoteAir.jenisSampel, { shouldDirty: false });
           airMinumForm.setValue('bakuMutu', remoteAir.bakuMutu, { shouldDirty: false });
-          lastTemplateSigsRef.current.air_minum = getSimpleStructureSignature(
-            remoteAir.jenisSampel,
-            remoteAir.bakuMutu,
-          );
-          saveDraft('air_minum', airMinumForm.getValues());
+          if (remoteAir.peraturanBakuMutu !== undefined) {
+            airMinumForm.setValue('peraturanBakuMutu', remoteAir.peraturanBakuMutu, {
+              shouldDirty: false,
+            });
+          }
+          if (remoteAir.metodePengujian !== undefined) {
+            airMinumForm.setValue('metodePengujian', remoteAir.metodePengujian, {
+              shouldDirty: false,
+            });
+          }
+          const currentAir = airMinumForm.getValues();
+          lastTemplateSigsRef.current.air_minum = getSimpleStructureSignature(currentAir);
+          saveDraft('air_minum', currentAir);
           nextVersions.air_minum = remoteAir.updatedAt;
           versionsChanged = true;
         }
@@ -229,12 +299,19 @@ export function App() {
             kimiaAirForm.getValues('groups'),
           );
           kimiaAirForm.setValue('jenisAir', remoteKimia.jenisAir, { shouldDirty: false });
+          if (remoteKimia.peraturanSubjudul !== undefined) {
+            kimiaAirForm.setValue('peraturanSubjudul', remoteKimia.peraturanSubjudul, {
+              shouldDirty: false,
+            });
+          }
           kimiaAirForm.setValue('groups', mergedGroups, { shouldDirty: false });
+          const currentKimia = kimiaAirForm.getValues();
           lastTemplateSigsRef.current.kimia_air = getWaterStructureSignature(
-            remoteKimia.jenisAir,
-            mergedGroups,
+            currentKimia.jenisAir,
+            currentKimia.peraturanSubjudul,
+            currentKimia.groups,
           );
-          saveDraft('kimia_air', kimiaAirForm.getValues());
+          saveDraft('kimia_air', currentKimia);
           nextVersions.kimia_air = remoteKimia.updatedAt;
           versionsChanged = true;
         }
@@ -246,12 +323,19 @@ export function App() {
             fisikaAirForm.getValues('groups'),
           );
           fisikaAirForm.setValue('jenisAir', remoteFisika.jenisAir, { shouldDirty: false });
+          if (remoteFisika.peraturanSubjudul !== undefined) {
+            fisikaAirForm.setValue('peraturanSubjudul', remoteFisika.peraturanSubjudul, {
+              shouldDirty: false,
+            });
+          }
           fisikaAirForm.setValue('groups', mergedGroups, { shouldDirty: false });
+          const currentFisika = fisikaAirForm.getValues();
           lastTemplateSigsRef.current.fisika_air = getWaterStructureSignature(
-            remoteFisika.jenisAir,
-            mergedGroups,
+            currentFisika.jenisAir,
+            currentFisika.peraturanSubjudul,
+            currentFisika.groups,
           );
-          saveDraft('fisika_air', fisikaAirForm.getValues());
+          saveDraft('fisika_air', currentFisika);
           nextVersions.fisika_air = remoteFisika.updatedAt;
           versionsChanged = true;
         }
@@ -260,11 +344,24 @@ export function App() {
         if (remoteMakanan && remoteMakanan.updatedAt > (nextVersions.makanan ?? 0)) {
           makananForm.setValue('jenisSampel', remoteMakanan.jenisSampel, { shouldDirty: false });
           makananForm.setValue('bakuMutu', remoteMakanan.bakuMutu, { shouldDirty: false });
-          lastTemplateSigsRef.current.makanan = getSimpleStructureSignature(
-            remoteMakanan.jenisSampel,
-            remoteMakanan.bakuMutu,
-          );
-          saveDraft('makanan', makananForm.getValues());
+          if (remoteMakanan.peraturanBakuMutu !== undefined) {
+            makananForm.setValue('peraturanBakuMutu', remoteMakanan.peraturanBakuMutu, {
+              shouldDirty: false,
+            });
+          }
+          if (remoteMakanan.metodePengujian !== undefined) {
+            makananForm.setValue('metodePengujian', remoteMakanan.metodePengujian, {
+              shouldDirty: false,
+            });
+          }
+          if (remoteMakanan.metodePengujianEn !== undefined) {
+            makananForm.setValue('metodePengujianEn', remoteMakanan.metodePengujianEn, {
+              shouldDirty: false,
+            });
+          }
+          const currentMakanan = makananForm.getValues();
+          lastTemplateSigsRef.current.makanan = getSimpleStructureSignature(currentMakanan);
+          saveDraft('makanan', currentMakanan);
           nextVersions.makanan = remoteMakanan.updatedAt;
           versionsChanged = true;
         }
@@ -273,12 +370,71 @@ export function App() {
         if (remoteUsap && remoteUsap.updatedAt > (nextVersions.usap_alat ?? 0)) {
           usapAlatForm.setValue('jenisSampel', remoteUsap.jenisSampel, { shouldDirty: false });
           usapAlatForm.setValue('bakuMutu', remoteUsap.bakuMutu, { shouldDirty: false });
-          lastTemplateSigsRef.current.usap_alat = getSimpleStructureSignature(
-            remoteUsap.jenisSampel,
-            remoteUsap.bakuMutu,
-          );
-          saveDraft('usap_alat', usapAlatForm.getValues());
+          if (remoteUsap.peraturanBakuMutu !== undefined) {
+            usapAlatForm.setValue('peraturanBakuMutu', remoteUsap.peraturanBakuMutu, {
+              shouldDirty: false,
+            });
+          }
+          if (remoteUsap.metodePengujian !== undefined) {
+            usapAlatForm.setValue('metodePengujian', remoteUsap.metodePengujian, {
+              shouldDirty: false,
+            });
+          }
+          if (remoteUsap.metodePengujianEn !== undefined) {
+            usapAlatForm.setValue('metodePengujianEn', remoteUsap.metodePengujianEn, {
+              shouldDirty: false,
+            });
+          }
+          const currentUsap = usapAlatForm.getValues();
+          lastTemplateSigsRef.current.usap_alat = getSimpleStructureSignature(currentUsap);
+          saveDraft('usap_alat', currentUsap);
           nextVersions.usap_alat = remoteUsap.updatedAt;
+          versionsChanged = true;
+        }
+
+        const remoteUdara = remote.templates.mikro_udara;
+        if (remoteUdara && remoteUdara.updatedAt > (nextVersions.mikro_udara ?? 0)) {
+          const mergedParams = mergeMikroUdaraParameters(
+            remoteUdara.parameters,
+            mikroUdaraForm.getValues('parameters'),
+          );
+          mikroUdaraForm.setValue('groupTitle', remoteUdara.groupTitle, { shouldDirty: false });
+          mikroUdaraForm.setValue('peraturanBakuMutu', remoteUdara.peraturanBakuMutu, {
+            shouldDirty: false,
+          });
+          mikroUdaraForm.setValue('parameters', mergedParams, { shouldDirty: false });
+          const currentUdara = mikroUdaraForm.getValues();
+          lastTemplateSigsRef.current.mikro_udara = getMikroUdaraStructureSignature(
+            currentUdara.groupTitle,
+            currentUdara.peraturanBakuMutu,
+            currentUdara.parameters,
+          );
+          saveDraft('mikro_udara', currentUdara);
+          nextVersions.mikro_udara = remoteUdara.updatedAt;
+          versionsChanged = true;
+        }
+
+        const remoteKmakanan = remote.templates.kimia_makanan;
+        if (remoteKmakanan && remoteKmakanan.updatedAt > (nextVersions.kimia_makanan ?? 0)) {
+          const mergedParams = mergeKimiaMakananParameters(
+            remoteKmakanan.parameters,
+            kimiaMakananForm.getValues('parameters'),
+          );
+          kimiaMakananForm.setValue('jenisSampel', remoteKmakanan.jenisSampel, {
+            shouldDirty: false,
+          });
+          kimiaMakananForm.setValue('peraturanBakuMutu', remoteKmakanan.peraturanBakuMutu, {
+            shouldDirty: false,
+          });
+          kimiaMakananForm.setValue('parameters', mergedParams, { shouldDirty: false });
+          const currentKmakanan = kimiaMakananForm.getValues();
+          lastTemplateSigsRef.current.kimia_makanan = getKimiaMakananStructureSignature(
+            currentKmakanan.jenisSampel,
+            currentKmakanan.peraturanBakuMutu,
+            currentKmakanan.parameters,
+          );
+          saveDraft('kimia_makanan', currentKmakanan);
+          nextVersions.kimia_makanan = remoteKmakanan.updatedAt;
           versionsChanged = true;
         }
       } finally {
@@ -290,7 +446,15 @@ export function App() {
         saveAppliedTemplateVersions(nextVersions);
       }
     },
-    [airMinumForm, fisikaAirForm, kimiaAirForm, makananForm, usapAlatForm],
+    [
+      airMinumForm,
+      fisikaAirForm,
+      kimiaAirForm,
+      kimiaMakananForm,
+      makananForm,
+      mikroUdaraForm,
+      usapAlatForm,
+    ],
   );
 
   const syncFromServer = useCallback(async () => {
@@ -355,21 +519,28 @@ export function App() {
       const now = Date.now();
       if (type === 'air_minum') {
         const vals = airMinumForm.getValues();
-        const sig = getSimpleStructureSignature(vals.jenisSampel, vals.bakuMutu);
+        const sig = getSimpleStructureSignature(vals);
         if (sig === lastTemplateSigsRef.current.air_minum) return null;
         lastTemplateSigsRef.current.air_minum = sig;
         return {
-          air_minum: { jenisSampel: vals.jenisSampel, bakuMutu: vals.bakuMutu, updatedAt: now },
+          air_minum: {
+            jenisSampel: vals.jenisSampel,
+            bakuMutu: vals.bakuMutu,
+            peraturanBakuMutu: vals.peraturanBakuMutu,
+            metodePengujian: vals.metodePengujian,
+            updatedAt: now,
+          },
         };
       }
       if (type === 'kimia_air') {
         const vals = kimiaAirForm.getValues();
-        const sig = getWaterStructureSignature(vals.jenisAir, vals.groups);
+        const sig = getWaterStructureSignature(vals.jenisAir, vals.peraturanSubjudul, vals.groups);
         if (sig === lastTemplateSigsRef.current.kimia_air) return null;
         lastTemplateSigsRef.current.kimia_air = sig;
         return {
           kimia_air: {
             jenisAir: vals.jenisAir,
+            peraturanSubjudul: vals.peraturanSubjudul,
             groups: sanitizeWaterGroupsForTemplate(vals.groups),
             updatedAt: now,
           },
@@ -377,12 +548,13 @@ export function App() {
       }
       if (type === 'fisika_air') {
         const vals = fisikaAirForm.getValues();
-        const sig = getWaterStructureSignature(vals.jenisAir, vals.groups);
+        const sig = getWaterStructureSignature(vals.jenisAir, vals.peraturanSubjudul, vals.groups);
         if (sig === lastTemplateSigsRef.current.fisika_air) return null;
         lastTemplateSigsRef.current.fisika_air = sig;
         return {
           fisika_air: {
             jenisAir: vals.jenisAir,
+            peraturanSubjudul: vals.peraturanSubjudul,
             groups: sanitizeWaterGroupsForTemplate(vals.groups),
             updatedAt: now,
           },
@@ -390,19 +562,69 @@ export function App() {
       }
       if (type === 'makanan') {
         const vals = makananForm.getValues();
-        const sig = getSimpleStructureSignature(vals.jenisSampel, vals.bakuMutu);
+        const sig = getSimpleStructureSignature(vals);
         if (sig === lastTemplateSigsRef.current.makanan) return null;
         lastTemplateSigsRef.current.makanan = sig;
         return {
-          makanan: { jenisSampel: vals.jenisSampel, bakuMutu: vals.bakuMutu, updatedAt: now },
+          makanan: {
+            jenisSampel: vals.jenisSampel,
+            bakuMutu: vals.bakuMutu,
+            peraturanBakuMutu: vals.peraturanBakuMutu,
+            metodePengujian: vals.metodePengujian,
+            metodePengujianEn: vals.metodePengujianEn,
+            updatedAt: now,
+          },
         };
       }
-      const vals = usapAlatForm.getValues();
-      const sig = getSimpleStructureSignature(vals.jenisSampel, vals.bakuMutu);
-      if (sig === lastTemplateSigsRef.current.usap_alat) return null;
-      lastTemplateSigsRef.current.usap_alat = sig;
+      if (type === 'usap_alat') {
+        const vals = usapAlatForm.getValues();
+        const sig = getSimpleStructureSignature(vals);
+        if (sig === lastTemplateSigsRef.current.usap_alat) return null;
+        lastTemplateSigsRef.current.usap_alat = sig;
+        return {
+          usap_alat: {
+            jenisSampel: vals.jenisSampel,
+            bakuMutu: vals.bakuMutu,
+            peraturanBakuMutu: vals.peraturanBakuMutu,
+            metodePengujian: vals.metodePengujian,
+            metodePengujianEn: vals.metodePengujianEn,
+            updatedAt: now,
+          },
+        };
+      }
+      if (type === 'mikro_udara') {
+        const vals = mikroUdaraForm.getValues();
+        const sig = getMikroUdaraStructureSignature(
+          vals.groupTitle,
+          vals.peraturanBakuMutu,
+          vals.parameters,
+        );
+        if (sig === lastTemplateSigsRef.current.mikro_udara) return null;
+        lastTemplateSigsRef.current.mikro_udara = sig;
+        return {
+          mikro_udara: {
+            groupTitle: vals.groupTitle,
+            peraturanBakuMutu: vals.peraturanBakuMutu,
+            parameters: sanitizeMikroUdaraParameters(vals.parameters),
+            updatedAt: now,
+          },
+        };
+      }
+      const vals = kimiaMakananForm.getValues();
+      const sig = getKimiaMakananStructureSignature(
+        vals.jenisSampel,
+        vals.peraturanBakuMutu,
+        vals.parameters,
+      );
+      if (sig === lastTemplateSigsRef.current.kimia_makanan) return null;
+      lastTemplateSigsRef.current.kimia_makanan = sig;
       return {
-        usap_alat: { jenisSampel: vals.jenisSampel, bakuMutu: vals.bakuMutu, updatedAt: now },
+        kimia_makanan: {
+          jenisSampel: vals.jenisSampel,
+          peraturanBakuMutu: vals.peraturanBakuMutu,
+          parameters: sanitizeKimiaMakananParameters(vals.parameters),
+          updatedAt: now,
+        },
       };
     };
 
@@ -445,6 +667,8 @@ export function App() {
       fisikaAirForm.watch(() => onFormChange('fisika_air', () => fisikaAirForm.getValues())),
       makananForm.watch(() => onFormChange('makanan', () => makananForm.getValues())),
       usapAlatForm.watch(() => onFormChange('usap_alat', () => usapAlatForm.getValues())),
+      mikroUdaraForm.watch(() => onFormChange('mikro_udara', () => mikroUdaraForm.getValues())),
+      kimiaMakananForm.watch(() => onFormChange('kimia_makanan', () => kimiaMakananForm.getValues())),
     ];
 
     const flushAllDrafts = () => {
@@ -453,9 +677,19 @@ export function App() {
       saveDraft('fisika_air', fisikaAirForm.getValues());
       saveDraft('makanan', makananForm.getValues());
       saveDraft('usap_alat', usapAlatForm.getValues());
-      (['air_minum', 'kimia_air', 'fisika_air', 'makanan', 'usap_alat'] as const).forEach((t) =>
-        flushTemplateSync(t, true),
-      );
+      saveDraft('mikro_udara', mikroUdaraForm.getValues());
+      saveDraft('kimia_makanan', kimiaMakananForm.getValues());
+      (
+        [
+          'air_minum',
+          'kimia_air',
+          'fisika_air',
+          'makanan',
+          'usap_alat',
+          'mikro_udara',
+          'kimia_makanan',
+        ] as const
+      ).forEach((t) => flushTemplateSync(t, true));
     };
 
     window.addEventListener('beforeunload', flushAllDrafts);
@@ -470,13 +704,23 @@ export function App() {
         if (id !== undefined) window.clearTimeout(id);
       });
     };
-  }, [airMinumForm, fisikaAirForm, kimiaAirForm, makananForm, usapAlatForm]);
+  }, [
+    airMinumForm,
+    fisikaAirForm,
+    kimiaAirForm,
+    kimiaMakananForm,
+    makananForm,
+    mikroUdaraForm,
+    usapAlatForm,
+  ]);
 
   const airMinumValues = airMinumForm.watch();
   const kimiaAirValues = kimiaAirForm.watch();
   const fisikaAirValues = fisikaAirForm.watch();
   const makananValues = makananForm.watch();
   const usapAlatValues = usapAlatForm.watch();
+  const mikroUdaraValues = mikroUdaraForm.watch();
+  const kimiaMakananValues = kimiaMakananForm.watch();
 
   const currentPayload: AnyLhuPayload =
     activeType === 'air_minum'
@@ -487,7 +731,11 @@ export function App() {
           ? { type: 'fisika_air', data: fisikaAirValues }
           : activeType === 'makanan'
             ? { type: 'makanan', data: makananValues }
-            : { type: 'usap_alat', data: usapAlatValues };
+            : activeType === 'usap_alat'
+              ? { type: 'usap_alat', data: usapAlatValues }
+              : activeType === 'mikro_udara'
+                ? { type: 'mikro_udara', data: mikroUdaraValues }
+                : { type: 'kimia_makanan', data: kimiaMakananValues };
 
   const validateActiveForm = async (): Promise<AnyLhuPayload | null> => {
     if (activeType === 'air_minum') {
@@ -506,8 +754,16 @@ export function App() {
       const ok = await makananForm.trigger();
       return ok ? { type: 'makanan', data: makananForm.getValues() } : null;
     }
-    const ok = await usapAlatForm.trigger();
-    return ok ? { type: 'usap_alat', data: usapAlatForm.getValues() } : null;
+    if (activeType === 'usap_alat') {
+      const ok = await usapAlatForm.trigger();
+      return ok ? { type: 'usap_alat', data: usapAlatForm.getValues() } : null;
+    }
+    if (activeType === 'mikro_udara') {
+      const ok = await mikroUdaraForm.trigger();
+      return ok ? { type: 'mikro_udara', data: mikroUdaraForm.getValues() } : null;
+    }
+    const ok = await kimiaMakananForm.trigger();
+    return ok ? { type: 'kimia_makanan', data: kimiaMakananForm.getValues() } : null;
   };
 
   const handleReset = () => {
@@ -523,8 +779,12 @@ export function App() {
         fisikaAirForm.reset(applySharedToWater(createDefaultFisikaAir(), 'fisika_air', shared));
       } else if (activeType === 'makanan') {
         makananForm.reset(applySharedToMakanan(createDefaultMakanan(), shared));
-      } else {
+      } else if (activeType === 'usap_alat') {
         usapAlatForm.reset(applySharedToUsapAlat(createDefaultUsapAlat(), shared));
+      } else if (activeType === 'mikro_udara') {
+        mikroUdaraForm.reset(applySharedToMikroUdara(createDefaultMikroUdara(), shared));
+      } else {
+        kimiaMakananForm.reset(applySharedToKimiaMakanan(createDefaultKimiaMakanan(), shared));
       }
     } finally {
       applyingRemoteRef.current = false;
@@ -564,8 +824,10 @@ export function App() {
     }
 
     // Persist officer name locally and sync across devices
-    const nextHistory = recordOfficerName(officerHistory, validPayload.data.petugas);
-    updateOfficerHistory(nextHistory);
+    if ('petugas' in validPayload.data) {
+      const nextHistory = recordOfficerName(officerHistory, validPayload.data.petugas);
+      updateOfficerHistory(nextHistory);
+    }
 
     setExporting(format);
     try {
@@ -682,6 +944,14 @@ export function App() {
             {activeType === 'usap_alat' && (
               <UsapAlatForm
                 form={usapAlatForm}
+                officerHistory={officerHistory}
+                onRemoveOfficer={(name) => updateOfficerHistory(removeOfficerName(officerHistory, name))}
+              />
+            )}
+            {activeType === 'mikro_udara' && <MikroUdaraForm form={mikroUdaraForm} />}
+            {activeType === 'kimia_makanan' && (
+              <KimiaMakananForm
+                form={kimiaMakananForm}
                 officerHistory={officerHistory}
                 onRemoveOfficer={(name) => updateOfficerHistory(removeOfficerName(officerHistory, name))}
               />

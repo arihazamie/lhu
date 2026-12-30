@@ -23,37 +23,41 @@ export function HeaderBar({
   theme,
   onToggleTheme,
 }: HeaderBarProps) {
-  return (
-    <header className="no-print flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-[var(--line)] bg-[var(--panel)] px-5 py-3.5">
-      <div className="mr-2 flex flex-col leading-tight">
-        <h1 className="text-[17px] font-bold tracking-[-0.01em] text-[var(--ink)]">
-          Laporan Hasil Uji
-        </h1>
-        <span className="text-[12.5px] text-[var(--mute)]">BBKK Tanjung Priok</span>
-      </div>
+  const activeTab = REPORT_TABS.find((t) => t.id === activeType);
 
-      <nav
-        role="tablist"
-        aria-label="Jenis sampel"
-        className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
-      >
-        {REPORT_TABS.map((tab) => {
-          const isActive = tab.id === activeType;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              onClick={() => onSelectType(tab.id)}
-              title={tab.shortDesc}
-              className="lhu-nav-tab"
-            >
-              {tab.label}
-            </button>
-          );
-        })}
-      </nav>
+  return (
+    <header className="no-print flex flex-wrap items-center justify-between gap-x-5 gap-y-3 border-b border-[var(--line)] bg-[var(--panel)] px-5 py-3">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2">
+        <div className="flex flex-col leading-tight">
+          <h1 className="text-[17px] font-bold tracking-[-0.01em] text-[var(--ink)]">
+            Laporan Hasil Uji
+          </h1>
+          <span className="text-[12.5px] text-[var(--mute)]">BBKK Tanjung Priok</span>
+        </div>
+
+        <div className="flex min-w-0 max-w-full items-center gap-2">
+          <label
+            htmlFor="lhu-template-select"
+            className="shrink-0 text-[12.5px] font-medium text-[var(--mute)]"
+          >
+            Template
+          </label>
+          <select
+            id="lhu-template-select"
+            aria-label="Pilih template laporan"
+            value={activeType}
+            title={activeTab?.shortDesc}
+            onChange={(e) => onSelectType(e.target.value as ReportType)}
+            className="lhu-input w-auto min-w-[170px] max-w-full py-1.5 text-[13.5px] font-semibold"
+          >
+            {REPORT_TABS.map((tab) => (
+              <option key={tab.id} value={tab.id}>
+                {tab.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
 
       <div className="flex flex-wrap items-center gap-2">
         <button

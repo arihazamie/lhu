@@ -15,7 +15,9 @@ export function loadActiveTab(fallback: ReportType): ReportType {
       raw === 'kimia_air' ||
       raw === 'fisika_air' ||
       raw === 'makanan' ||
-      raw === 'usap_alat'
+      raw === 'usap_alat' ||
+      raw === 'mikro_udara' ||
+      raw === 'kimia_makanan'
     ) {
       return raw;
     }

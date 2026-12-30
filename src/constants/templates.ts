@@ -2,7 +2,11 @@ import type {
   AirMinumFormData,
   ChemicalGroup,
   KimiaAirFormData,
+  KimiaMakananFormData,
+  KimiaMakananParameter,
   MakananFormData,
+  MikroUdaraFormData,
+  MikroUdaraParameter,
   ReportType,
   SignatureFields,
   UsapAlatFormData,
@@ -49,9 +53,19 @@ export const REPORT_TABS: ReadonlyArray<{
       shortDesc: 'Mikrobiologi Makanan (ISO 16649-2:2001)',
     },
     {
+      id: 'kimia_makanan',
+      label: 'Kimia Makanan',
+      shortDesc: 'Kimia Makanan (Formalin / Strip Test)',
+    },
+    {
       id: 'usap_alat',
       label: 'Usap Alat',
       shortDesc: 'Usap Alat Makan (SNI ISO 18593:2018)',
+    },
+    {
+      id: 'mikro_udara',
+      label: 'Mikro Udara',
+      shortDesc: 'Mikrobiologi Udara (Permenkes No. 2/2023)',
     },
   ];
 
@@ -95,19 +109,17 @@ export const TEMPLATE_TEXT = {
     methodInfoEn: 'information',
     methodMid: '): Metode pengujian (',
     methodTestEn: 'methods of testing',
-    methodBodyBeforeItalic:
-      ') SNI ISO 9308-1:2010 tentang deteksi dan penghitungan Coliform dan ',
-    methodItalic: 'Escherichia coli',
-    methodSuffix: '.',
+    methodClosePrefix: ') ',
+    defaultMetodePengujian:
+      'SNI ISO 9308-1:2010 tentang deteksi dan penghitungan Coliform dan Escherichia coli.',
     noteId: 'Hasil pemeriksaan sesuai dengan sampel yang diambil/diterima',
     noteEn:
       '(The results of the examination in accordance with the samples taken/received)',
   },
   kimiaAir: {
     subtitleLine1: 'LAPORAN HASIL PENGUJIAN',
-    subtitleLine2:
-      'Daftar Persyaratan Kualitas Air Permenkes Nomor 2 Tahun 2023 Tentang Pelaksanaan',
-    subtitleLine3: 'PP Nomor 66 Tahun 2014 Tentang Kesehatan Lingkungan',
+    defaultPeraturanSubjudul:
+      'Daftar Persyaratan Kualitas Air Permenkes Nomor 2 Tahun 2023 Tentang Pelaksanaan\nPP Nomor 66 Tahun 2014 Tentang Kesehatan Lingkungan',
     noteId: 'Hasil pemeriksaan sesuai dengan sampel yang diterima/diambil.',
     defaultConclusionPass:
       'Parameter yang diperiksa memenuhi syarat yang diperbolehkan',
@@ -117,8 +129,9 @@ export const TEMPLATE_TEXT = {
       'Permenkes No.02 Tahun 2023 Tentang Peraturan Pelaksanaan Peraturan Pemerintah Nomor 66 Tahun 2014 Tentang Kesehatan Lingkungan',
     methodPrefix: 'Metode pengujian (',
     methodTestEn: 'methods of testing',
-    methodBodyBeforeItalic: ') ISO 16649-2: 2001 ',
-    methodEnglishTitle:
+    methodClosePrefix: ') ',
+    defaultMetodePengujian: 'ISO 16649-2: 2001',
+    defaultMetodePengujianEn:
       'Microbiology of food and animal feeding stuffs – Horizontal method for the enumeration of β-glucuronidase positive Escherichia coli – Part 2: Colony-count technique at 44°C using 5-bromo-4-chloro-3-indolyl-β-D-glucuronide',
     noteId: 'Hasil pemeriksaan sesuai dengan sampel yang diambil dan diterima',
     noteEn:
@@ -131,12 +144,32 @@ export const TEMPLATE_TEXT = {
     methodInfoEn: 'information',
     methodMid: '): Metode pengujian (',
     methodTestEn: 'methods of testing',
-    methodBodyPrefix: ') SNI ISO 18593:2018, ',
-    methodEnglishTitle:
+    methodClosePrefix: ') ',
+    defaultMetodePengujian: 'SNI ISO 18593:2018,',
+    defaultMetodePengujianEn:
       'Microbiology of the food chain – Horizontal methods for surface sampling',
     noteId: 'Hasil pemeriksaan sesuai dengan sampel yang diambil/diterima',
     noteEn:
       '(The results of the examination in accordance with the samples taken/received)',
+  },
+  mikroUdara: {
+    defaultGroupTitle: 'Mikrobiologi',
+    defaultBakuMutuRegulation:
+      'Permenkes RI Nomor 2 tahun 2023 Tentang Pelaksanaan PP Nomor 66 Tahun 2014 Tentang Kesehatan Lingkungan',
+    notePrefix: 'Hasil pemeriksaan sesuai dengan sampel yang diambil/diukur (',
+    noteEn: 'The Results of examination in accordance with the samples taken/ measured',
+    noteSuffix: ').',
+    defaultConclusionPass:
+      'Parameter yang diperiksa memenuhi baku mutu yang dipersyaratkan',
+    defaultConclusionFail:
+      'Parameter yang diperiksa tidak memenuhi baku mutu yang dipersyaratkan',
+  },
+  kimiaMakanan: {
+    defaultPeraturanBakuMutu:
+      'Permenkes Nomor 02 Tahun 2023 Tentang Peraturan\nPelaksanaan Peraturan Pemerintah Nomor 66 Tahun 2014 Tentang Kesehatan Lingkungan',
+    noteId: 'Hasil pemeriksaan sesuai dengan sampel yang diambil / diterima',
+    noteEn:
+      '(The results of the examination in accordance with the samples taken / received)',
   },
 } as const;
 
@@ -418,6 +451,8 @@ export function createDefaultAirMinum(): AirMinumFormData {
     totalColiform: '',
     escherichiaColi: '',
     bakuMutu: '0 CFU/ml',
+    peraturanBakuMutu: TEMPLATE_TEXT.airMinum.bakuMutuHeader,
+    metodePengujian: TEMPLATE_TEXT.airMinum.defaultMetodePengujian,
   };
 }
 
@@ -431,6 +466,7 @@ export function createDefaultKimiaAir(): KimiaAirFormData {
     petugas: '',
     diambilDiterimaTanggalIso: getTodayIso(),
     lokasiPengambilan: '',
+    peraturanSubjudul: TEMPLATE_TEXT.kimiaAir.defaultPeraturanSubjudul,
     groups: createDefaultChemicalGroups(),
     kesimpulan: TEMPLATE_TEXT.kimiaAir.defaultConclusionPass,
     kesimpulanManualOverride: false,
@@ -447,6 +483,7 @@ export function createDefaultFisikaAir(): KimiaAirFormData {
     petugas: '',
     diambilDiterimaTanggalIso: getTodayIso(),
     lokasiPengambilan: '',
+    peraturanSubjudul: TEMPLATE_TEXT.kimiaAir.defaultPeraturanSubjudul,
     groups: createDefaultFisikaGroups(),
     kesimpulan: TEMPLATE_TEXT.kimiaAir.defaultConclusionPass,
     kesimpulanManualOverride: false,
@@ -471,6 +508,9 @@ export function createDefaultMakanan(): MakananFormData {
     totalColiform: '',
     escherichiaColi: '',
     bakuMutu: '<1,1 CFU/gr',
+    peraturanBakuMutu: TEMPLATE_TEXT.makanan.bakuMutuHeader,
+    metodePengujian: TEMPLATE_TEXT.makanan.defaultMetodePengujian,
+    metodePengujianEn: TEMPLATE_TEXT.makanan.defaultMetodePengujianEn,
   };
 }
 
@@ -491,5 +531,64 @@ export function createDefaultUsapAlat(): UsapAlatFormData {
     diperiksaJam: '',
     jumlahKoloni: '',
     bakuMutu: '<1,1 CFU/cm2',
+    peraturanBakuMutu: TEMPLATE_TEXT.usapAlat.bakuMutuHeader,
+    metodePengujian: TEMPLATE_TEXT.usapAlat.defaultMetodePengujian,
+    metodePengujianEn: TEMPLATE_TEXT.usapAlat.defaultMetodePengujianEn,
+  };
+}
+
+export function createDefaultMikroUdaraParameters(): MikroUdaraParameter[] {
+  return [
+    {
+      id: 'param-udara-kuman',
+      name: 'Angka Kuman',
+      method: 'cfu/m³',
+      bakuMutu: '< 700',
+      result: '',
+      note: '',
+    },
+  ];
+}
+
+export function createDefaultMikroUdara(): MikroUdaraFormData {
+  const year = getCurrentYear();
+  return {
+    letterNumber: { sequence: '', year },
+    signature: createDefaultSignature(),
+    berasalDari: '',
+    lokasiSampling: '',
+    tanggalSamplingIso: getTodayIso(),
+    groupTitle: TEMPLATE_TEXT.mikroUdara.defaultGroupTitle,
+    parameters: createDefaultMikroUdaraParameters(),
+    peraturanBakuMutu: TEMPLATE_TEXT.mikroUdara.defaultBakuMutuRegulation,
+    kesimpulan: TEMPLATE_TEXT.mikroUdara.defaultConclusionPass,
+    kesimpulanManualOverride: false,
+  };
+}
+
+export function createDefaultKimiaMakananParameters(): KimiaMakananParameter[] {
+  return [
+    {
+      id: 'param-kimia-makanan-formalin',
+      name: 'Formalin',
+      method: 'Colorimetri With Test Strip',
+      maxLimit: 'Negatif/(-)',
+      result: '',
+    },
+  ];
+}
+
+export function createDefaultKimiaMakanan(): KimiaMakananFormData {
+  const year = getCurrentYear();
+  return {
+    letterNumber: { sequence: '', year },
+    signature: createDefaultSignature(),
+    jenisSampel: 'Makanan',
+    jenisMakanan: '',
+    berasalDari: '',
+    petugas: '',
+    diterimaTanggalIso: getTodayIso(),
+    peraturanBakuMutu: TEMPLATE_TEXT.kimiaMakanan.defaultPeraturanBakuMutu,
+    parameters: createDefaultKimiaMakananParameters(),
   };
 }

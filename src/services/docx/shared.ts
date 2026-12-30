@@ -22,6 +22,9 @@ import type { SignatureFields } from '../../types/lhu';
 import { getSignatureLines } from '../../utils/formatters';
 
 export const FONT_FAMILY = 'Times New Roman';
+export const TITLE_FONT_PT = 12;
+export const BODY_FONT_PT = 11;
+export const TABLE_FONT_PT = 10;
 
 // A4 Portrait in twips (dxa): 210mm x 297mm, with real 3.00cm left and 2.00cm right margins
 export const A4_PAGE_SIZE = {
@@ -97,7 +100,7 @@ export function run(
   return new TextRun({
     text,
     font: opts?.font ?? FONT_FAMILY,
-    size: Math.round((opts?.sizePt ?? 10) * 2),
+    size: Math.round((opts?.sizePt ?? BODY_FONT_PT) * 2),
     bold: opts?.bold,
     italics: opts?.italics,
     color: opts?.color ?? '000000',
@@ -168,31 +171,25 @@ export function createOfficialFooter(footerBytes: Uint8Array): Footer {
   });
 }
 
-export function createReportTitleParagraphs(
-  letterNumberText: string,
-  withAsterisk: boolean,
-  compact = false,
-): Paragraph[] {
-  const titlePt = compact ? 12.5 : 13.5;
-  const numPt = compact ? 10.5 : 11;
+export function createReportTitleParagraphs(letterNumberText: string): Paragraph[] {
   return [
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { before: 240, after: compact ? 20 : 40 },
+      spacing: { before: 160, after: 30 },
       children: [
-        run('LAPORAN HASIL UJI (', { sizePt: titlePt, bold: true }),
+        run('LAPORAN HASIL UJI (', { sizePt: TITLE_FONT_PT, bold: true }),
         run('TEST REPORT', {
-          sizePt: titlePt,
+          sizePt: TITLE_FONT_PT,
           bold: true,
           italics: true,
         }),
-        run(withAsterisk ? ')*' : ')', { sizePt: titlePt, bold: true }),
+        run(')*', { sizePt: TITLE_FONT_PT, bold: true }),
       ],
     }),
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { before: 0, after: compact ? 320 : 380 },
-      children: [run(letterNumberText, { sizePt: numPt })],
+      spacing: { before: 0, after: 280 },
+      children: [run(letterNumberText, { sizePt: TITLE_FONT_PT })],
     }),
   ];
 }
@@ -200,11 +197,10 @@ export function createReportTitleParagraphs(
 export function createMetadataTable(
   rows: ReadonlyArray<{ label: string; value: string; italicPart?: string }>,
   colWidths: [number, number, number],
-  fontSizePt = 10,
-  compact = false,
+  fontSizePt = BODY_FONT_PT,
 ): Table {
-  const padV = compact ? 8 : 20;
-  const lineH = compact ? 200 : 240;
+  const padV = 20;
+  const lineH = 240;
   return new Table({
     width: { size: colWidths[0] + colWidths[1] + colWidths[2], type: WidthType.DXA },
     columnWidths: [...colWidths],
@@ -264,16 +260,15 @@ export function createMetadataTable(
 export function createSignatureTable(
   sig: SignatureFields,
   totalWidthDxa: number,
-  fontSizePt = 10,
-  compact = false,
+  fontSizePt = BODY_FONT_PT,
 ): Table {
   const { dateLine, roleLine, signatureSpace, nameLine } = getSignatureLines(sig);
-  const oneSpaceDxa = 60; // ~3pt (1 space in Times New Roman)
+  const oneSpaceDxa = 55; // ~2.75pt (1 space in Times New Roman 11pt)
   const leftWidth = Math.round(totalWidthDxa * 0.54) - oneSpaceDxa;
   const rightWidth = totalWidthDxa - leftWidth;
-  const ttdGap = compact ? 620 : 800;
-  const manualGap = compact ? 480 : 620;
-  const ttdIndent = (compact ? 400 : 440) + oneSpaceDxa;
+  const ttdGap = 720;
+  const manualGap = 560;
+  const ttdIndent = 480 + oneSpaceDxa;
 
   const rightParagraphs: Paragraph[] = [
     new Paragraph({
@@ -348,7 +343,7 @@ export function multilineParagraphs(
         spacing: { before: 0, after: 0, line: 220 },
         children: [
           run(line, {
-            sizePt: opts?.sizePt ?? 9.5,
+            sizePt: opts?.sizePt ?? TABLE_FONT_PT,
             bold: opts?.bold,
             italics: opts?.italics,
           }),

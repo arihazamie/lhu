@@ -14,7 +14,9 @@ import type {
   AirMinumFormData,
   AnyLhuPayload,
   KimiaAirFormData,
+  KimiaMakananFormData,
   MakananFormData,
+  MikroUdaraFormData,
   UsapAlatFormData,
 } from '../../types/lhu';
 import {
@@ -25,14 +27,18 @@ import {
   formatShortDateWithTime,
   normalizeAbbreviationDots,
   normalizeDecimalComma,
+  splitItalicScientificTerms,
+  splitMethodWithEnglishParts,
 } from '../../utils/formatters';
 import {
   A4_CONTENT_WIDTH_DXA,
   A4_MARGIN_LEFT_DXA,
   A4_MARGIN_RIGHT_DXA,
   A4_PAGE_SIZE,
+  BODY_FONT_PT,
   GROUP_SHADING,
   HEADER_SHADING,
+  TABLE_FONT_PT,
   THIN_BORDERS,
   createMetadataTable,
   createOfficialFooter,
@@ -53,7 +59,7 @@ function buildAirMinumChildren(data: AirMinumFormData): (Paragraph | Table)[] {
   const examinedLine = formatShortDateWithTime(data.diperiksaTanggalIso, data.diperiksaJam);
   const dateCellLines = [takenLine, examinedLine].filter(Boolean).join('\n');
 
-  const colW = [1890, 1890, 1500, 1500, 2291] as const;
+  const colW = [1800, 1800, 1550, 1550, 2371] as const;
 
   const resultTable = new Table({
     width: { size: CONTENT_WIDTH, type: WidthType.DXA },
@@ -73,11 +79,11 @@ function buildAirMinumChildren(data: AirMinumFormData): (Paragraph | Table)[] {
             children: [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                children: [run('Titik Pengambilan Sampel', { sizePt: 9.5, bold: true })],
+                children: [run('Titik Pengambilan Sampel', { sizePt: TABLE_FONT_PT, bold: true })],
               }),
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                children: [run('(Sampling point)', { sizePt: 9, italics: true })],
+                children: [run('(Sampling point)', { sizePt: TABLE_FONT_PT, italics: true })],
               }),
             ],
           }),
@@ -88,19 +94,19 @@ function buildAirMinumChildren(data: AirMinumFormData): (Paragraph | Table)[] {
             children: [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                children: [run('Diambil Tgl/Jam', { sizePt: 9.5, bold: true })],
+                children: [run('Diambil Tgl/Jam', { sizePt: TABLE_FONT_PT, bold: true })],
               }),
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                children: [run('(Taken date/time)', { sizePt: 9, italics: true })],
+                children: [run('(Taken date/time)', { sizePt: TABLE_FONT_PT, italics: true })],
               }),
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                children: [run('Diperiksa Tgl/Jam', { sizePt: 9.5, bold: true })],
+                children: [run('Diperiksa Tgl/Jam', { sizePt: TABLE_FONT_PT, bold: true })],
               }),
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                children: [run('(Examined date/time)', { sizePt: 9, italics: true })],
+                children: [run('(Examined date/time)', { sizePt: TABLE_FONT_PT, italics: true })],
               }),
             ],
           }),
@@ -111,11 +117,11 @@ function buildAirMinumChildren(data: AirMinumFormData): (Paragraph | Table)[] {
             children: [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                children: [run('Hasil Uji CFU/ml Sampel', { sizePt: 9.5, bold: true })],
+                children: [run('Hasil Uji CFU/ml Sampel', { sizePt: TABLE_FONT_PT, bold: true })],
               }),
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                children: [run('Test Results CFU/ml Sample', { sizePt: 9, italics: true })],
+                children: [run('Test Results CFU/ml Sample', { sizePt: TABLE_FONT_PT, italics: true })],
               }),
             ],
           }),
@@ -127,14 +133,14 @@ function buildAirMinumChildren(data: AirMinumFormData): (Paragraph | Table)[] {
               new Paragraph({
                 alignment: AlignmentType.CENTER,
                 children: [
-                  run('Baku Mutu (', { sizePt: 9, bold: true }),
-                  run('Requirements', { sizePt: 9, bold: true, italics: true }),
-                  run('):', { sizePt: 9, bold: true }),
+                  run('Baku Mutu (', { sizePt: TABLE_FONT_PT, bold: true }),
+                  run('Requirements', { sizePt: TABLE_FONT_PT, bold: true, italics: true }),
+                  run('):', { sizePt: TABLE_FONT_PT, bold: true }),
                 ],
               }),
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                children: [run(TEMPLATE_TEXT.airMinum.bakuMutuHeader, { sizePt: 8.5 })],
+                children: [run(data.peraturanBakuMutu, { sizePt: TABLE_FONT_PT })],
               }),
             ],
           }),
@@ -150,7 +156,7 @@ function buildAirMinumChildren(data: AirMinumFormData): (Paragraph | Table)[] {
             children: [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                children: [run('Total Coliform', { sizePt: 9.5, bold: true })],
+                children: [run('Total Coliform', { sizePt: TABLE_FONT_PT, bold: true })],
               }),
             ],
           }),
@@ -160,7 +166,7 @@ function buildAirMinumChildren(data: AirMinumFormData): (Paragraph | Table)[] {
             children: [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                children: [run('Escherichia coli', { sizePt: 9.5, bold: true, italics: true })],
+                children: [run('Escherichia coli', { sizePt: TABLE_FONT_PT, bold: true, italics: true })],
               }),
             ],
           }),
@@ -173,33 +179,33 @@ function buildAirMinumChildren(data: AirMinumFormData): (Paragraph | Table)[] {
             widthDxa: colW[0],
             padV: 110,
             children: multilineParagraphs(normalizeAbbreviationDots(data.titikPengambilan), {
-              sizePt: 10,
+              sizePt: TABLE_FONT_PT,
             }),
           }),
           makeCell({
             widthDxa: colW[1],
             padV: 110,
-            children: multilineParagraphs(dateCellLines, { sizePt: 9.5 }),
+            children: multilineParagraphs(dateCellLines, { sizePt: TABLE_FONT_PT }),
           }),
           makeCell({
             widthDxa: colW[2],
             padV: 110,
             children: multilineParagraphs(formatResultWithUnit(data.totalColiform, 'CFU/ml'), {
-              sizePt: 10,
+              sizePt: TABLE_FONT_PT,
             }),
           }),
           makeCell({
             widthDxa: colW[3],
             padV: 110,
             children: multilineParagraphs(formatResultWithUnit(data.escherichiaColi, 'CFU/ml'), {
-              sizePt: 10,
+              sizePt: TABLE_FONT_PT,
             }),
           }),
           makeCell({
             widthDxa: colW[4],
             padV: 110,
             children: multilineParagraphs(formatResultWithUnit(data.bakuMutu, 'CFU/ml'), {
-              sizePt: 10,
+              sizePt: TABLE_FONT_PT,
             }),
           }),
         ],
@@ -209,7 +215,7 @@ function buildAirMinumChildren(data: AirMinumFormData): (Paragraph | Table)[] {
 
   const t = TEMPLATE_TEXT.airMinum;
   return [
-    ...createReportTitleParagraphs(formatLetterNumber(data.letterNumber, 'upper'), true),
+    ...createReportTitleParagraphs(formatLetterNumber(data.letterNumber)),
     createMetadataTable(
       [
         {
@@ -233,44 +239,45 @@ function buildAirMinumChildren(data: AirMinumFormData): (Paragraph | Table)[] {
           value: formatIndonesianLongDate(data.diterimaTanggalIso),
         },
       ],
-      [3160, 160, CONTENT_WIDTH - 3320],
-      10,
+      [3620, 160, CONTENT_WIDTH - 3780],
+      BODY_FONT_PT,
     ),
     new Paragraph({
       spacing: { before: 40, after: 80, line: 240 },
       children: [
-        run('Hasil uji sebagai berikut (', { sizePt: 10 }),
-        run('Results as follow', { sizePt: 10, italics: true }),
-        run('):', { sizePt: 10 }),
+        run('Hasil uji sebagai berikut (', { sizePt: BODY_FONT_PT }),
+        run('Results as follow', { sizePt: BODY_FONT_PT, italics: true }),
+        run('):', { sizePt: BODY_FONT_PT }),
       ],
     }),
     resultTable,
     new Paragraph({
       spacing: { before: 160, after: 100, line: 240 },
       children: [
-        run(t.methodPrefix, { sizePt: 10 }),
-        run(t.methodInfoEn, { sizePt: 10, italics: true }),
-        run(t.methodMid, { sizePt: 10 }),
-        run(t.methodTestEn, { sizePt: 10, italics: true }),
-        run(t.methodBodyBeforeItalic, { sizePt: 10 }),
-        run(t.methodItalic, { sizePt: 10, italics: true }),
-        run(t.methodSuffix, { sizePt: 10 }),
+        run(t.methodPrefix, { sizePt: BODY_FONT_PT }),
+        run(t.methodInfoEn, { sizePt: BODY_FONT_PT, italics: true }),
+        run(t.methodMid, { sizePt: BODY_FONT_PT }),
+        run(t.methodTestEn, { sizePt: BODY_FONT_PT, italics: true }),
+        run(t.methodClosePrefix, { sizePt: BODY_FONT_PT }),
+        ...splitItalicScientificTerms(data.metodePengujian).map((part) =>
+          run(part.text, { sizePt: BODY_FONT_PT, italics: part.italics }),
+        ),
       ],
     }),
     new Paragraph({
       spacing: { before: 0, after: 220, line: 240 },
       children: [
-        run(t.noteId, { sizePt: 10 }),
+        run(t.noteId, { sizePt: BODY_FONT_PT }),
         new TextRun({ break: 1 }),
-        run(t.noteEn, { sizePt: 10, italics: true }),
+        run(t.noteEn, { sizePt: BODY_FONT_PT, italics: true }),
       ],
     }),
-    createSignatureTable(data.signature, CONTENT_WIDTH, 10),
+    createSignatureTable(data.signature, CONTENT_WIDTH, BODY_FONT_PT),
   ];
 }
 
 function buildKimiaAirChildren(data: KimiaAirFormData): (Paragraph | Table)[] {
-  const colW = [410, 2180, 880, 1610, 1430, 1250, 1311] as const;
+  const colW = [560, 2040, 960, 1580, 1420, 1220, 1291] as const;
 
   const tableRows: TableRow[] = [
     new TableRow({
@@ -282,21 +289,24 @@ function buildKimiaAirChildren(data: KimiaAirFormData): (Paragraph | Table)[] {
           shading: HEADER_SHADING,
           padV: 24,
           padH: 35,
-          children: multilineParagraphs('No.', { sizePt: 8, bold: true }),
+          children: multilineParagraphs('No.', { sizePt: TABLE_FONT_PT, bold: true }),
         }),
         makeCell({
           widthDxa: colW[1],
           shading: HEADER_SHADING,
           padV: 24,
           padH: 45,
-          children: multilineParagraphs('Parameter yang diperiksa', { sizePt: 8, bold: true }),
+          children: multilineParagraphs('Parameter yang diperiksa', {
+            sizePt: TABLE_FONT_PT,
+            bold: true,
+          }),
         }),
         makeCell({
           widthDxa: colW[2],
           shading: HEADER_SHADING,
           padV: 24,
           padH: 35,
-          children: multilineParagraphs('Satuan', { sizePt: 8, bold: true }),
+          children: multilineParagraphs('Satuan', { sizePt: TABLE_FONT_PT, bold: true }),
         }),
         makeCell({
           widthDxa: colW[3],
@@ -304,7 +314,7 @@ function buildKimiaAirChildren(data: KimiaAirFormData): (Paragraph | Table)[] {
           padV: 24,
           padH: 40,
           children: multilineParagraphs('Kadar maksimum yang diperbolehkan', {
-            sizePt: 8,
+            sizePt: TABLE_FONT_PT,
             bold: true,
           }),
         }),
@@ -313,21 +323,21 @@ function buildKimiaAirChildren(data: KimiaAirFormData): (Paragraph | Table)[] {
           shading: HEADER_SHADING,
           padV: 24,
           padH: 40,
-          children: multilineParagraphs('Metode Pengujian', { sizePt: 8, bold: true }),
+          children: multilineParagraphs('Metode Pengujian', { sizePt: TABLE_FONT_PT, bold: true }),
         }),
         makeCell({
           widthDxa: colW[5],
           shading: HEADER_SHADING,
           padV: 24,
           padH: 40,
-          children: multilineParagraphs('Hasil Pengujian', { sizePt: 8, bold: true }),
+          children: multilineParagraphs('Hasil Pengujian', { sizePt: TABLE_FONT_PT, bold: true }),
         }),
         makeCell({
           widthDxa: colW[6],
           shading: HEADER_SHADING,
           padV: 24,
           padH: 40,
-          children: multilineParagraphs('Keterangan', { sizePt: 8, bold: true }),
+          children: multilineParagraphs('Keterangan', { sizePt: TABLE_FONT_PT, bold: true }),
         }),
       ],
     }),
@@ -356,7 +366,7 @@ function buildKimiaAirChildren(data: KimiaAirFormData): (Paragraph | Table)[] {
               new Paragraph({
                 alignment: AlignmentType.LEFT,
                 spacing: { before: 0, after: 0 },
-                children: [run(group.title, { sizePt: 8.5, bold: true })],
+                children: [run(group.title, { sizePt: TABLE_FONT_PT, bold: true })],
               }),
             ],
           }),
@@ -382,14 +392,14 @@ function buildKimiaAirChildren(data: KimiaAirFormData): (Paragraph | Table)[] {
               widthDxa: colW[0],
               padV: 14,
               padH: 30,
-              children: multilineParagraphs(`${idx + 1}.`, { sizePt: 8 }),
+              children: multilineParagraphs(`${idx + 1}.`, { sizePt: TABLE_FONT_PT }),
             }),
             makeCell({
               widthDxa: colW[1],
               padV: 14,
               padH: 45,
               children: multilineParagraphs(normalizeAbbreviationDots(param.name), {
-                sizePt: 8.5,
+                sizePt: TABLE_FONT_PT,
                 alignment: AlignmentType.LEFT,
               }),
             }),
@@ -397,32 +407,34 @@ function buildKimiaAirChildren(data: KimiaAirFormData): (Paragraph | Table)[] {
               widthDxa: colW[2],
               padV: 14,
               padH: 30,
-              children: multilineParagraphs(param.unit, { sizePt: 8 }),
+              children: multilineParagraphs(param.unit, { sizePt: TABLE_FONT_PT }),
             }),
             makeCell({
               widthDxa: colW[3],
               padV: 14,
               padH: 35,
-              children: multilineParagraphs(param.maxLimit, { sizePt: 8 }),
+              children: multilineParagraphs(param.maxLimit, { sizePt: TABLE_FONT_PT }),
             }),
             makeCell({
               widthDxa: colW[4],
               padV: 14,
               padH: 35,
-              children: multilineParagraphs(param.method, { sizePt: 7.3 }),
+              children: multilineParagraphs(param.method, { sizePt: TABLE_FONT_PT }),
             }),
             makeCell({
               widthDxa: colW[5],
               padV: 14,
               padH: 35,
-              children: multilineParagraphs(normalizeDecimalComma(param.result), { sizePt: 8 }),
+              children: multilineParagraphs(normalizeDecimalComma(param.result), {
+                sizePt: TABLE_FONT_PT,
+              }),
             }),
             makeCell({
               widthDxa: colW[6],
               padV: 14,
               padH: 40,
               children: multilineParagraphs(normalizeAbbreviationDots(param.note), {
-                sizePt: 7.3,
+                sizePt: TABLE_FONT_PT,
                 alignment: AlignmentType.LEFT,
               }),
             }),
@@ -443,7 +455,7 @@ function buildKimiaAirChildren(data: KimiaAirFormData): (Paragraph | Table)[] {
 
   const t = TEMPLATE_TEXT.kimiaAir;
   return [
-    ...createReportTitleParagraphs(formatLetterNumber(data.letterNumber, 'title'), false, true),
+    ...createReportTitleParagraphs(formatLetterNumber(data.letterNumber)),
     createMetadataTable(
       [
         { label: 'Jenis air', value: normalizeAbbreviationDots(data.jenisAir) },
@@ -458,32 +470,31 @@ function buildKimiaAirChildren(data: KimiaAirFormData): (Paragraph | Table)[] {
           value: normalizeAbbreviationDots(data.lokasiPengambilan),
         },
       ],
-      [1720, 150, CONTENT_WIDTH - 1870],
-      9,
-      true,
+      [2160, 160, CONTENT_WIDTH - 2320],
+      BODY_FONT_PT,
     ),
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { before: 60, after: 50, line: 200 },
+      spacing: { before: 100, after: 80, line: 240 },
       children: [
-        run(t.subtitleLine1, { sizePt: 9, bold: true }),
-        new TextRun({ break: 1 }),
-        run(t.subtitleLine2, { sizePt: 8.5, bold: true }),
-        new TextRun({ break: 1 }),
-        run(t.subtitleLine3, { sizePt: 8.5, bold: true }),
+        run(t.subtitleLine1, { sizePt: BODY_FONT_PT, bold: true }),
+        ...data.peraturanSubjudul.split(/\r?\n/).flatMap((line) => [
+          new TextRun({ break: 1 }),
+          run(line, { sizePt: BODY_FONT_PT, bold: true }),
+        ]),
       ],
     }),
     resultTable,
     new Paragraph({
-      spacing: { before: 60, after: 90, line: 200 },
+      spacing: { before: 100, after: 140, line: 240 },
       children: [
-        run(t.noteId, { sizePt: 8.7 }),
+        run(t.noteId, { sizePt: BODY_FONT_PT }),
         new TextRun({ break: 1 }),
-        run('Kesimpulan: ', { sizePt: 8.7, bold: true }),
-        run(normalizeAbbreviationDots(data.kesimpulan), { sizePt: 8.7 }),
+        run('Kesimpulan: ', { sizePt: BODY_FONT_PT, bold: true }),
+        run(normalizeAbbreviationDots(data.kesimpulan), { sizePt: BODY_FONT_PT }),
       ],
     }),
-    createSignatureTable(data.signature, CONTENT_WIDTH, 9.5, true),
+    createSignatureTable(data.signature, CONTENT_WIDTH, BODY_FONT_PT),
   ];
 }
 
@@ -496,7 +507,7 @@ function buildMakananChildren(data: MakananFormData): (Paragraph | Table)[] {
   const examinedLine = formatShortDateWithTime(data.diperiksaTanggalIso, data.diperiksaJam);
   const dateCellLines = [takenLine, examinedLine].filter(Boolean).join('\n');
 
-  const colW = [1890, 1890, 1500, 1500, 2291] as const;
+  const colW = [1850, 1800, 1550, 1550, 2321] as const;
 
   const resultTable = new Table({
     width: { size: CONTENT_WIDTH, type: WidthType.DXA },
@@ -516,15 +527,15 @@ function buildMakananChildren(data: MakananFormData): (Paragraph | Table)[] {
             children: [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                children: [run('Jenis Makanan &', { sizePt: 9.5, bold: true })],
+                children: [run('Jenis Makanan &', { sizePt: TABLE_FONT_PT, bold: true })],
               }),
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                children: [run('Titik Pengambilan Sampel', { sizePt: 9.5, bold: true })],
+                children: [run('Titik Pengambilan Sampel', { sizePt: TABLE_FONT_PT, bold: true })],
               }),
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                children: [run('(Sampling point)', { sizePt: 9, italics: true })],
+                children: [run('(Sampling point)', { sizePt: TABLE_FONT_PT, italics: true })],
               }),
             ],
           }),
@@ -535,19 +546,19 @@ function buildMakananChildren(data: MakananFormData): (Paragraph | Table)[] {
             children: [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                children: [run('Diambil Tgl/Jam', { sizePt: 9.5, bold: true })],
+                children: [run('Diambil Tgl/Jam', { sizePt: TABLE_FONT_PT, bold: true })],
               }),
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                children: [run('(Taken date/time)', { sizePt: 9, italics: true })],
+                children: [run('(Taken date/time)', { sizePt: TABLE_FONT_PT, italics: true })],
               }),
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                children: [run('Diperiksa Tgl/Jam', { sizePt: 9.5, bold: true })],
+                children: [run('Diperiksa Tgl/Jam', { sizePt: TABLE_FONT_PT, bold: true })],
               }),
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                children: [run('(Examined date/time)', { sizePt: 9, italics: true })],
+                children: [run('(Examined date/time)', { sizePt: TABLE_FONT_PT, italics: true })],
               }),
             ],
           }),
@@ -558,11 +569,11 @@ function buildMakananChildren(data: MakananFormData): (Paragraph | Table)[] {
             children: [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                children: [run('Hasil Uji CFU/gram Sampel', { sizePt: 9.5, bold: true })],
+                children: [run('Hasil Uji CFU/gram Sampel', { sizePt: TABLE_FONT_PT, bold: true })],
               }),
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                children: [run('Test Results CFU/gram Sample', { sizePt: 9, italics: true })],
+                children: [run('Test Results CFU/gram Sample', { sizePt: TABLE_FONT_PT, italics: true })],
               }),
             ],
           }),
@@ -574,14 +585,14 @@ function buildMakananChildren(data: MakananFormData): (Paragraph | Table)[] {
               new Paragraph({
                 alignment: AlignmentType.CENTER,
                 children: [
-                  run('Baku Mutu (', { sizePt: 9, bold: true }),
-                  run('Quality Standard', { sizePt: 9, bold: true, italics: true }),
-                  run('):', { sizePt: 9, bold: true }),
+                  run('Baku Mutu (', { sizePt: TABLE_FONT_PT, bold: true }),
+                  run('Quality Standard', { sizePt: TABLE_FONT_PT, bold: true, italics: true }),
+                  run('):', { sizePt: TABLE_FONT_PT, bold: true }),
                 ],
               }),
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                children: [run(TEMPLATE_TEXT.makanan.bakuMutuHeader, { sizePt: 8.5 })],
+                children: [run(data.peraturanBakuMutu, { sizePt: TABLE_FONT_PT })],
               }),
             ],
           }),
@@ -597,7 +608,7 @@ function buildMakananChildren(data: MakananFormData): (Paragraph | Table)[] {
             children: [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                children: [run('Total Coliform', { sizePt: 9.5, bold: true })],
+                children: [run('Total Coliform', { sizePt: TABLE_FONT_PT, bold: true })],
               }),
             ],
           }),
@@ -607,7 +618,7 @@ function buildMakananChildren(data: MakananFormData): (Paragraph | Table)[] {
             children: [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                children: [run('Escherichia coli', { sizePt: 9.5, bold: true, italics: true })],
+                children: [run('Escherichia coli', { sizePt: TABLE_FONT_PT, bold: true, italics: true })],
               }),
             ],
           }),
@@ -619,31 +630,31 @@ function buildMakananChildren(data: MakananFormData): (Paragraph | Table)[] {
           makeCell({
             widthDxa: colW[0],
             padV: 110,
-            children: multilineParagraphs(sampleCell, { sizePt: 10 }),
+            children: multilineParagraphs(sampleCell, { sizePt: TABLE_FONT_PT }),
           }),
           makeCell({
             widthDxa: colW[1],
             padV: 110,
-            children: multilineParagraphs(dateCellLines, { sizePt: 9.5 }),
+            children: multilineParagraphs(dateCellLines, { sizePt: TABLE_FONT_PT }),
           }),
           makeCell({
             widthDxa: colW[2],
             padV: 110,
             children: multilineParagraphs(formatResultWithUnit(data.totalColiform, 'CFU/gr'), {
-              sizePt: 10,
+              sizePt: TABLE_FONT_PT,
             }),
           }),
           makeCell({
             widthDxa: colW[3],
             padV: 110,
             children: multilineParagraphs(formatResultWithUnit(data.escherichiaColi, 'CFU/gr'), {
-              sizePt: 10,
+              sizePt: TABLE_FONT_PT,
             }),
           }),
           makeCell({
             widthDxa: colW[4],
             padV: 110,
-            children: multilineParagraphs(data.bakuMutu, { sizePt: 10 }),
+            children: multilineParagraphs(data.bakuMutu, { sizePt: TABLE_FONT_PT }),
           }),
         ],
       }),
@@ -652,7 +663,7 @@ function buildMakananChildren(data: MakananFormData): (Paragraph | Table)[] {
 
   const t = TEMPLATE_TEXT.makanan;
   return [
-    ...createReportTitleParagraphs(formatLetterNumber(data.letterNumber, 'upper'), true),
+    ...createReportTitleParagraphs(formatLetterNumber(data.letterNumber)),
     createMetadataTable(
       [
         {
@@ -676,30 +687,40 @@ function buildMakananChildren(data: MakananFormData): (Paragraph | Table)[] {
           value: formatIndonesianLongDate(data.diterimaTanggalIso),
         },
       ],
-      [2720, 160, CONTENT_WIDTH - 2880],
-      10,
+      [3060, 160, CONTENT_WIDTH - 3220],
+      BODY_FONT_PT,
     ),
     new Paragraph({ spacing: { before: 120, after: 0 }, children: [] }),
     resultTable,
     new Paragraph({
       alignment: AlignmentType.JUSTIFIED,
       spacing: { before: 160, after: 100, line: 240 },
-      children: [
-        run(t.methodPrefix, { sizePt: 10 }),
-        run(t.methodTestEn, { sizePt: 10, italics: true }),
-        run(t.methodBodyBeforeItalic, { sizePt: 10 }),
-        run(t.methodEnglishTitle, { sizePt: 10, italics: true }),
-      ],
+      children: (() => {
+        const { primaryText, englishText } = splitMethodWithEnglishParts(
+          data.metodePengujian,
+          data.metodePengujianEn,
+        );
+        const runs: TextRun[] = [
+          run(t.methodPrefix, { sizePt: BODY_FONT_PT }),
+          run(t.methodTestEn, { sizePt: BODY_FONT_PT, italics: true }),
+          run(t.methodClosePrefix, { sizePt: BODY_FONT_PT }),
+          run(primaryText, { sizePt: BODY_FONT_PT }),
+        ];
+        if (englishText) {
+          runs.push(run(englishText, { sizePt: BODY_FONT_PT, italics: true }));
+        }
+        return runs;
+      })(),
     }),
     new Paragraph({
       spacing: { before: 0, after: 220, line: 240 },
       children: [
-        run(t.noteId, { sizePt: 10 }),
+        run(t.noteId, { sizePt: BODY_FONT_PT }),
         new TextRun({ break: 1 }),
-        run(t.noteEn, { sizePt: 10, italics: true }),
+        run(t.noteEn, { sizePt: BODY_FONT_PT, italics: true }),
       ],
     }),
-    createSignatureTable(data.signature, CONTENT_WIDTH, 10),
+    createSignatureTable(data.signature, CONTENT_WIDTH, BODY_FONT_PT),
   ];
 }
 
@@ -731,15 +752,15 @@ function buildUsapAlatChildren(data: UsapAlatFormData): (Paragraph | Table)[] {
             children: [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                children: [run('Jenis Sampel &', { sizePt: 9.5, bold: true })],
+                children: [run('Jenis Sampel &', { sizePt: TABLE_FONT_PT, bold: true })],
               }),
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                children: [run('Titik Pengambilan Sampel', { sizePt: 9.5, bold: true })],
+                children: [run('Titik Pengambilan Sampel', { sizePt: TABLE_FONT_PT, bold: true })],
               }),
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                children: [run('(Sampling point)', { sizePt: 9, italics: true })],
+                children: [run('(Sampling point)', { sizePt: TABLE_FONT_PT, italics: true })],
               }),
             ],
           }),
@@ -749,19 +770,19 @@ function buildUsapAlatChildren(data: UsapAlatFormData): (Paragraph | Table)[] {
             children: [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                children: [run('Diambil Tgl/Jam', { sizePt: 9.5, bold: true })],
+                children: [run('Diambil Tgl/Jam', { sizePt: TABLE_FONT_PT, bold: true })],
               }),
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                children: [run('(Taken date/time)', { sizePt: 9, italics: true })],
+                children: [run('(Taken date/time)', { sizePt: TABLE_FONT_PT, italics: true })],
               }),
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                children: [run('Diperiksa Tgl/Jam', { sizePt: 9.5, bold: true })],
+                children: [run('Diperiksa Tgl/Jam', { sizePt: TABLE_FONT_PT, bold: true })],
               }),
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                children: [run('(Examined date/time)', { sizePt: 9, italics: true })],
+                children: [run('(Examined date/time)', { sizePt: TABLE_FONT_PT, italics: true })],
               }),
             ],
           }),
@@ -771,15 +792,15 @@ function buildUsapAlatChildren(data: UsapAlatFormData): (Paragraph | Table)[] {
             children: [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                children: [run('Jumlah Koloni/cm²', { sizePt: 9.5, bold: true })],
+                children: [run('Jumlah Koloni/cm²', { sizePt: TABLE_FONT_PT, bold: true })],
               }),
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                children: [run('Total Colony/cm²', { sizePt: 9, italics: true })],
+                children: [run('Total Colony/cm²', { sizePt: TABLE_FONT_PT, italics: true })],
               }),
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                children: [run('(CFU/cm²)', { sizePt: 9, bold: true })],
+                children: [run('(CFU/cm²)', { sizePt: TABLE_FONT_PT, bold: true })],
               }),
             ],
           }),
@@ -790,14 +811,14 @@ function buildUsapAlatChildren(data: UsapAlatFormData): (Paragraph | Table)[] {
               new Paragraph({
                 alignment: AlignmentType.CENTER,
                 children: [
-                  run('Baku Mutu (', { sizePt: 9, bold: true }),
-                  run('Quality Standard', { sizePt: 9, bold: true, italics: true }),
-                  run('):', { sizePt: 9, bold: true }),
+                  run('Baku Mutu (', { sizePt: TABLE_FONT_PT, bold: true }),
+                  run('Quality Standard', { sizePt: TABLE_FONT_PT, bold: true, italics: true }),
+                  run('):', { sizePt: TABLE_FONT_PT, bold: true }),
                 ],
               }),
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                children: [run(TEMPLATE_TEXT.usapAlat.bakuMutuHeader, { sizePt: 8.5 })],
+                children: [run(data.peraturanBakuMutu, { sizePt: TABLE_FONT_PT })],
               }),
             ],
           }),
@@ -809,24 +830,24 @@ function buildUsapAlatChildren(data: UsapAlatFormData): (Paragraph | Table)[] {
           makeCell({
             widthDxa: colW[0],
             padV: 110,
-            children: multilineParagraphs(sampleCell, { sizePt: 10 }),
+            children: multilineParagraphs(sampleCell, { sizePt: TABLE_FONT_PT }),
           }),
           makeCell({
             widthDxa: colW[1],
             padV: 110,
-            children: multilineParagraphs(dateCellLines, { sizePt: 9.5 }),
+            children: multilineParagraphs(dateCellLines, { sizePt: TABLE_FONT_PT }),
           }),
           makeCell({
             widthDxa: colW[2],
             padV: 110,
             children: multilineParagraphs(formatResultWithUnit(data.jumlahKoloni, 'CFU/cm2'), {
-              sizePt: 10,
+              sizePt: TABLE_FONT_PT,
             }),
           }),
           makeCell({
             widthDxa: colW[3],
             padV: 110,
-            children: multilineParagraphs(data.bakuMutu, { sizePt: 10 }),
+            children: multilineParagraphs(data.bakuMutu, { sizePt: TABLE_FONT_PT }),
           }),
         ],
       }),
@@ -835,7 +856,7 @@ function buildUsapAlatChildren(data: UsapAlatFormData): (Paragraph | Table)[] {
 
   const t = TEMPLATE_TEXT.usapAlat;
   return [
-    ...createReportTitleParagraphs(formatLetterNumber(data.letterNumber, 'upper'), true),
+    ...createReportTitleParagraphs(formatLetterNumber(data.letterNumber)),
     createMetadataTable(
       [
         {
@@ -859,31 +880,421 @@ function buildUsapAlatChildren(data: UsapAlatFormData): (Paragraph | Table)[] {
           value: formatIndonesianLongDate(data.diterimaTanggalIso),
         },
       ],
-      [2720, 160, CONTENT_WIDTH - 2880],
-      10,
+      [3060, 160, CONTENT_WIDTH - 3220],
+      BODY_FONT_PT,
     ),
     new Paragraph({ spacing: { before: 120, after: 0 }, children: [] }),
     resultTable,
     new Paragraph({
       spacing: { before: 160, after: 100, line: 240 },
-      children: [
-        run(t.methodPrefix, { sizePt: 10 }),
-        run(t.methodInfoEn, { sizePt: 10, italics: true }),
-        run(t.methodMid, { sizePt: 10 }),
-        run(t.methodTestEn, { sizePt: 10, italics: true }),
-        run(t.methodBodyPrefix, { sizePt: 10 }),
-        run(t.methodEnglishTitle, { sizePt: 10, italics: true }),
-      ],
+      children: (() => {
+        const { primaryText, englishText } = splitMethodWithEnglishParts(
+          data.metodePengujian,
+          data.metodePengujianEn,
+        );
+        const runs: TextRun[] = [
+          run(t.methodPrefix, { sizePt: BODY_FONT_PT }),
+          run(t.methodInfoEn, { sizePt: BODY_FONT_PT, italics: true }),
+          run(t.methodMid, { sizePt: BODY_FONT_PT }),
+          run(t.methodTestEn, { sizePt: BODY_FONT_PT, italics: true }),
+          run(t.methodClosePrefix, { sizePt: BODY_FONT_PT }),
+          run(primaryText, { sizePt: BODY_FONT_PT }),
+        ];
+        if (englishText) {
+          runs.push(run(englishText, { sizePt: BODY_FONT_PT, italics: true }));
+        }
+        return runs;
+      })(),
     }),
     new Paragraph({
       spacing: { before: 0, after: 220, line: 240 },
       children: [
-        run(t.noteId, { sizePt: 10 }),
+        run(t.noteId, { sizePt: BODY_FONT_PT }),
         new TextRun({ break: 1 }),
-        run(t.noteEn, { sizePt: 10, italics: true }),
+        run(t.noteEn, { sizePt: BODY_FONT_PT, italics: true }),
       ],
     }),
-    createSignatureTable(data.signature, CONTENT_WIDTH, 10),
+    createSignatureTable(data.signature, CONTENT_WIDTH, BODY_FONT_PT),
+  ];
+}
+
+function buildMikroUdaraChildren(data: MikroUdaraFormData): (Paragraph | Table)[] {
+  const colW = [560, 2360, 1360, 1360, 1650, 1781] as const;
+
+  const tableRows: TableRow[] = [
+    new TableRow({
+      tableHeader: true,
+      cantSplit: true,
+      children: [
+        makeCell({
+          widthDxa: colW[0],
+          shading: HEADER_SHADING,
+          children: multilineParagraphs('No.', { sizePt: TABLE_FONT_PT, bold: true }),
+        }),
+        makeCell({
+          widthDxa: colW[1],
+          shading: HEADER_SHADING,
+          children: multilineParagraphs('Parameter', { sizePt: TABLE_FONT_PT, bold: true }),
+        }),
+        makeCell({
+          widthDxa: colW[2],
+          shading: HEADER_SHADING,
+          children: multilineParagraphs('Metode', { sizePt: TABLE_FONT_PT, bold: true }),
+        }),
+        makeCell({
+          widthDxa: colW[3],
+          shading: HEADER_SHADING,
+          children: multilineParagraphs('Baku Mutu', { sizePt: TABLE_FONT_PT, bold: true }),
+        }),
+        makeCell({
+          widthDxa: colW[4],
+          shading: HEADER_SHADING,
+          children: [
+            new Paragraph({
+              alignment: AlignmentType.CENTER,
+              children: [
+                run('Hasil (', { sizePt: TABLE_FONT_PT, bold: true }),
+                run('Results', { sizePt: TABLE_FONT_PT, bold: true, italics: true }),
+                run(')', { sizePt: TABLE_FONT_PT, bold: true }),
+              ],
+            }),
+          ],
+        }),
+        makeCell({
+          widthDxa: colW[5],
+          shading: HEADER_SHADING,
+          children: multilineParagraphs('Keterangan', { sizePt: TABLE_FONT_PT, bold: true }),
+        }),
+      ],
+    }),
+    new TableRow({
+      cantSplit: true,
+      children: [
+        makeCell({
+          widthDxa: colW[0],
+          padV: 70,
+          children: [new Paragraph({ children: [] })],
+        }),
+        makeCell({
+          widthDxa: colW[1],
+          padV: 70,
+          children: [
+            new Paragraph({
+              alignment: AlignmentType.LEFT,
+              children: [run(data.groupTitle, { sizePt: TABLE_FONT_PT, bold: true })],
+            }),
+          ],
+        }),
+        ...colW.slice(2).map((w) =>
+          makeCell({
+            widthDxa: w,
+            padV: 70,
+            children: [new Paragraph({ children: [] })],
+          }),
+        ),
+      ],
+    }),
+    ...data.parameters.map(
+      (param, idx) =>
+        new TableRow({
+          cantSplit: true,
+          children: [
+            makeCell({
+              widthDxa: colW[0],
+              padV: 75,
+              children: multilineParagraphs(String(idx + 1), { sizePt: TABLE_FONT_PT }),
+            }),
+            makeCell({
+              widthDxa: colW[1],
+              padV: 75,
+              children: multilineParagraphs(normalizeAbbreviationDots(param.name), {
+                sizePt: TABLE_FONT_PT,
+                alignment: AlignmentType.LEFT,
+              }),
+            }),
+            makeCell({
+              widthDxa: colW[2],
+              padV: 75,
+              children: multilineParagraphs(param.method, { sizePt: TABLE_FONT_PT }),
+            }),
+            makeCell({
+              widthDxa: colW[3],
+              padV: 75,
+              children: multilineParagraphs(param.bakuMutu, { sizePt: TABLE_FONT_PT }),
+            }),
+            makeCell({
+              widthDxa: colW[4],
+              padV: 75,
+              children: multilineParagraphs(normalizeDecimalComma(param.result), {
+                sizePt: TABLE_FONT_PT,
+              }),
+            }),
+            makeCell({
+              widthDxa: colW[5],
+              padV: 75,
+              children: multilineParagraphs(normalizeAbbreviationDots(param.note), {
+                sizePt: TABLE_FONT_PT,
+                alignment: AlignmentType.LEFT,
+              }),
+            }),
+          ],
+        }),
+    ),
+  ];
+
+  const resultTable = new Table({
+    width: { size: CONTENT_WIDTH, type: WidthType.DXA },
+    columnWidths: [...colW],
+    indent: { size: 0, type: WidthType.DXA },
+    layout: TableLayoutType.FIXED,
+    borders: THIN_BORDERS,
+    rows: tableRows,
+  });
+
+  const conclusionTable = new Table({
+    width: { size: CONTENT_WIDTH, type: WidthType.DXA },
+    columnWidths: [CONTENT_WIDTH],
+    indent: { size: 0, type: WidthType.DXA },
+    layout: TableLayoutType.FIXED,
+    borders: THIN_BORDERS,
+    rows: [
+      new TableRow({
+        cantSplit: true,
+        children: [
+          makeCell({
+            widthDxa: CONTENT_WIDTH,
+            padV: 45,
+            padH: 90,
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.LEFT,
+                spacing: { before: 0, after: 0, line: 240 },
+                children: [
+                  run(`Kesimpulan: ${normalizeAbbreviationDots(data.kesimpulan)}`, {
+                    sizePt: BODY_FONT_PT,
+                  }),
+                ],
+              }),
+            ],
+          }),
+        ],
+      }),
+    ],
+  });
+
+  const t = TEMPLATE_TEXT.mikroUdara;
+  return [
+    ...createReportTitleParagraphs(formatLetterNumber(data.letterNumber)),
+    createMetadataTable(
+      [
+        {
+          label: 'Berasal dari',
+          italicPart: 'Derived from',
+          value: normalizeAbbreviationDots(data.berasalDari),
+        },
+        {
+          label: 'Lokasi Sampling',
+          italicPart: 'Sampling location',
+          value: normalizeAbbreviationDots(data.lokasiSampling),
+        },
+        {
+          label: 'Tanggal Sampling',
+          italicPart: 'Date of Sampling',
+          value: formatIndonesianLongDate(data.tanggalSamplingIso),
+        },
+      ],
+      [3620, 160, CONTENT_WIDTH - 3780],
+      BODY_FONT_PT,
+    ),
+    new Paragraph({
+      spacing: { before: 40, after: 80, line: 240 },
+      children: [
+        run('Hasil uji sebagai berikut (', { sizePt: BODY_FONT_PT }),
+        run('Results as follow', { sizePt: BODY_FONT_PT, italics: true }),
+        run('):', { sizePt: BODY_FONT_PT }),
+      ],
+    }),
+    resultTable,
+    new Paragraph({
+      spacing: { before: 140, after: 40, line: 240 },
+      children: [
+        run(t.notePrefix, { sizePt: BODY_FONT_PT }),
+        run(t.noteEn, { sizePt: BODY_FONT_PT, italics: true }),
+        run(t.noteSuffix, { sizePt: BODY_FONT_PT }),
+      ],
+    }),
+    new Paragraph({
+      spacing: { before: 0, after: 90, line: 240 },
+      children: [run(`Baku Mutu: ${data.peraturanBakuMutu}`, { sizePt: BODY_FONT_PT })],
+    }),
+    conclusionTable,
+    new Paragraph({ spacing: { before: 180, after: 0 }, children: [] }),
+    createSignatureTable(data.signature, CONTENT_WIDTH, BODY_FONT_PT),
+  ];
+}
+
+function buildKimiaMakananChildren(data: KimiaMakananFormData): (Paragraph | Table)[] {
+  const colW = [620, 2180, 2180, 2090, 2001] as const;
+
+  const resultTable = new Table({
+    width: { size: CONTENT_WIDTH, type: WidthType.DXA },
+    columnWidths: [...colW],
+    indent: { size: 0, type: WidthType.DXA },
+    layout: TableLayoutType.FIXED,
+    borders: THIN_BORDERS,
+    rows: [
+      new TableRow({
+        tableHeader: true,
+        cantSplit: true,
+        children: [
+          makeCell({
+            widthDxa: colW[0],
+            shading: HEADER_SHADING,
+            children: multilineParagraphs('No.', { sizePt: TABLE_FONT_PT, bold: true }),
+          }),
+          makeCell({
+            widthDxa: colW[1],
+            shading: HEADER_SHADING,
+            children: multilineParagraphs('Parameter yang diperiksa', {
+              sizePt: TABLE_FONT_PT,
+              bold: true,
+            }),
+          }),
+          makeCell({
+            widthDxa: colW[2],
+            shading: HEADER_SHADING,
+            children: multilineParagraphs('Metode Pengujian', {
+              sizePt: TABLE_FONT_PT,
+              bold: true,
+            }),
+          }),
+          makeCell({
+            widthDxa: colW[3],
+            shading: HEADER_SHADING,
+            children: multilineParagraphs('Kadar yang Diperbolehkan', {
+              sizePt: TABLE_FONT_PT,
+              bold: true,
+            }),
+          }),
+          makeCell({
+            widthDxa: colW[4],
+            shading: HEADER_SHADING,
+            children: multilineParagraphs('Hasil Pengujian', {
+              sizePt: TABLE_FONT_PT,
+              bold: true,
+            }),
+          }),
+        ],
+      }),
+      ...data.parameters.map(
+        (param, idx) =>
+          new TableRow({
+            cantSplit: true,
+            children: [
+              makeCell({
+                widthDxa: colW[0],
+                padV: 75,
+                children: multilineParagraphs(`${idx + 1}.`, { sizePt: TABLE_FONT_PT }),
+              }),
+              makeCell({
+                widthDxa: colW[1],
+                padV: 75,
+                children: multilineParagraphs(normalizeAbbreviationDots(param.name), {
+                  sizePt: TABLE_FONT_PT,
+                }),
+              }),
+              makeCell({
+                widthDxa: colW[2],
+                padV: 75,
+                children: multilineParagraphs(param.method, {
+                  sizePt: TABLE_FONT_PT,
+                  italics: true,
+                }),
+              }),
+              makeCell({
+                widthDxa: colW[3],
+                padV: 75,
+                children: multilineParagraphs(param.maxLimit, { sizePt: TABLE_FONT_PT }),
+              }),
+              makeCell({
+                widthDxa: colW[4],
+                padV: 75,
+                children: multilineParagraphs(param.result, { sizePt: TABLE_FONT_PT }),
+              }),
+            ],
+          }),
+      ),
+    ],
+  });
+
+  const regLines = data.peraturanBakuMutu.split(/\r?\n/);
+  const regRuns: (TextRun)[] = [
+    run('Baku Mutu (', { sizePt: BODY_FONT_PT, bold: true }),
+    run('Requirements', { sizePt: BODY_FONT_PT, bold: true, italics: true }),
+    run(`): ${regLines[0] ?? ''}`, { sizePt: BODY_FONT_PT, bold: true }),
+  ];
+  for (const extraLine of regLines.slice(1)) {
+    regRuns.push(new TextRun({ break: 1 }));
+    regRuns.push(run(extraLine, { sizePt: BODY_FONT_PT, bold: true }));
+  }
+
+  const t = TEMPLATE_TEXT.kimiaMakanan;
+  return [
+    ...createReportTitleParagraphs(formatLetterNumber(data.letterNumber)),
+    createMetadataTable(
+      [
+        {
+          label: 'Jenis Sampel',
+          italicPart: 'Sample types',
+          value: normalizeAbbreviationDots(data.jenisSampel),
+        },
+        {
+          label: 'Jenis Makanan',
+          italicPart: 'Food types',
+          value: normalizeAbbreviationDots(data.jenisMakanan),
+        },
+        {
+          label: 'Berasal dari',
+          italicPart: 'Derived from',
+          value: normalizeAbbreviationDots(data.berasalDari),
+        },
+        {
+          label: 'Diambil/dikirim oleh',
+          italicPart: 'Taken/sent by',
+          value: normalizeAbbreviationDots(data.petugas),
+        },
+        {
+          label: 'Diterima tanggal',
+          italicPart: 'Received on',
+          value: formatIndonesianLongDate(data.diterimaTanggalIso),
+        },
+      ],
+      [3620, 160, CONTENT_WIDTH - 3780],
+      BODY_FONT_PT,
+    ),
+    new Paragraph({
+      spacing: { before: 40, after: 100, line: 240 },
+      children: [
+        run('Hasil uji sebagai berikut (', { sizePt: BODY_FONT_PT }),
+        run('Results as follow', { sizePt: BODY_FONT_PT, italics: true }),
+        run('):', { sizePt: BODY_FONT_PT }),
+      ],
+    }),
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { before: 20, after: 80, line: 240 },
+      children: regRuns,
+    }),
+    resultTable,
+    new Paragraph({
+      spacing: { before: 120, after: 200, line: 240 },
+      children: [
+        run(t.noteId, { sizePt: BODY_FONT_PT }),
+        new TextRun({ break: 1 }),
+        run(t.noteEn, { sizePt: BODY_FONT_PT, italics: true }),
+      ],
+    }),
+    createSignatureTable(data.signature, CONTENT_WIDTH, BODY_FONT_PT),
   ];
 }
 
@@ -892,7 +1303,6 @@ export async function generateLhuDocx(payload: AnyLhuPayload): Promise<Uint8Arra
     getKopImageBytes(),
     getFooterGratifikasiBytes(),
   ]);
-  const isKimia = payload.type === 'kimia_air' || payload.type === 'fisika_air';
 
   let children: (Paragraph | Table)[];
   if (payload.type === 'air_minum') {
@@ -901,8 +1311,12 @@ export async function generateLhuDocx(payload: AnyLhuPayload): Promise<Uint8Arra
     children = buildKimiaAirChildren(payload.data);
   } else if (payload.type === 'makanan') {
     children = buildMakananChildren(payload.data);
-  } else {
+  } else if (payload.type === 'usap_alat') {
     children = buildUsapAlatChildren(payload.data);
+  } else if (payload.type === 'mikro_udara') {
+    children = buildMikroUdaraChildren(payload.data);
+  } else {
+    children = buildKimiaMakananChildren(payload.data);
   }
 
   const doc = new Document({
@@ -916,7 +1330,7 @@ export async function generateLhuDocx(payload: AnyLhuPayload): Promise<Uint8Arra
           page: {
             size: A4_PAGE_SIZE,
             margin: {
-              top: isKimia ? 2438 : 2608, // ~43mm / ~46mm, clears letterhead cleanly
+              top: 2608, // ~46mm, clears letterhead cleanly
               bottom: 2950, // ~52mm, clears disclaimer + notice box + ~22mm bottom margin
               left: A4_MARGIN_LEFT_DXA, // 1701 dxa = exact 3.00cm left margin
               right: A4_MARGIN_RIGHT_DXA, // 1134 dxa = exact 2.00cm right margin

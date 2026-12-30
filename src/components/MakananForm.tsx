@@ -1,8 +1,10 @@
 import type { UseFormReturn } from 'react-hook-form';
+import { TEMPLATE_TEXT } from '../constants/templates';
 import type { MakananFormData } from '../types/lhu';
 import { evaluateMicrobiologyLimit, formatResultWithUnit } from '../utils/formatters';
 import {
   LetterNumberSection,
+  RegulationFieldsSection,
   SignatureSection,
   WILKER_DATALIST_ID,
 } from './CommonFieldsSection';
@@ -248,6 +250,26 @@ export function MakananForm({ form, officerHistory, onRemoveOfficer }: MakananFo
           </div>
         </div>
       </fieldset>
+
+      <RegulationFieldsSection
+        register={register}
+        errors={errors}
+        hasEnglishMethod
+        onResetDefaults={() => {
+          setValue('peraturanBakuMutu', TEMPLATE_TEXT.makanan.bakuMutuHeader, {
+            shouldValidate: true,
+            shouldDirty: true,
+          });
+          setValue('metodePengujian', TEMPLATE_TEXT.makanan.defaultMetodePengujian, {
+            shouldValidate: true,
+            shouldDirty: true,
+          });
+          setValue('metodePengujianEn', TEMPLATE_TEXT.makanan.defaultMetodePengujianEn, {
+            shouldValidate: true,
+            shouldDirty: true,
+          });
+        }}
+      />
 
       <SignatureSection register={register} watch={watch} errors={errors} />
     </div>
